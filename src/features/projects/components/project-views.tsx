@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BoardView } from "@/features/board/components/board-view";
 import { CalendarView } from "@/features/calendar/components/calendar-view";
 import { IssueTable } from "@/features/issues/components/issue-table";
+import { useProjectRealtime } from "@/features/realtime/use-project-realtime";
 import { TimelineView } from "@/features/timeline/components/timeline-view";
 import { useViewState, type ViewKind } from "@/features/views/use-view-state";
 import { it } from "@/i18n/it";
@@ -25,6 +26,8 @@ export function ProjectViews({
 }) {
   const state = useViewState(projectId, basePath);
   const props = { projectId, projectKey, basePath };
+  // Changes made elsewhere (another browser, a colleague) refresh every view.
+  useProjectRealtime(projectId);
 
   return (
     <div className="flex flex-col gap-3">

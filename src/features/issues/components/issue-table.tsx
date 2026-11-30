@@ -42,8 +42,8 @@ import { archiveIssue, bulkUpdateIssues } from "../actions";
 import { invalidateIssues, toastError, unwrap, useLabels, useMembers, useStatuses, useUpdateIssue } from "../hooks";
 import { ISSUE_PRIORITIES, ISSUE_RISKS, ISSUE_TYPES, type IssueRow, type StatusRow } from "../model";
 import { fetchProjectIssues, queryKeys } from "../queries";
-import { IssueTypeIcon, LabelChip, ProgressBar, RiskDot, StatusBadge } from "./bits";
-import { AssigneePicker, DateField, NumberField, PrioritySelect, StatusSelect } from "./fields";
+import { IssueTypeIcon, LabelChip, PriorityIcon, ProgressBar, RiskDot, StatusBadge, StatusDot } from "./bits";
+import { AssigneePicker, DateField, LazySelect, NumberField, PrioritySelect, StatusSelect } from "./fields";
 
 const ROW_HEIGHT = 41;
 
@@ -207,11 +207,22 @@ export function IssueTable({
         accessorFn: (r) => status(statusById.get(r.status_id)),
         cell: ({ row }) =>
           canEdit && !row.original.archived_at ? (
-            <StatusSelect
-              statuses={statuses}
-              value={row.original.status_id}
-              onChange={(status_id) => save(row.original.id, { status_id })}
-            />
+            <LazySelect
+              label={`${it.issue.fields.status}: ${statusById.get(row.original.status_id)?.name ?? ""}`}
+              display={
+                <>
+                  <StatusDot color={statusById.get(row.original.status_id)?.color ?? "#94a3b8"} />
+                  <span className="truncate">{statusById.get(row.original.status_id)?.name}</span>
+                </>
+              }
+            >
+              <StatusSelect
+                defaultOpen
+                statuses={statuses}
+                value={row.original.status_id}
+                onChange={(status_id) => save(row.original.id, { status_id })}
+              />
+            </LazySelect>
           ) : (
             <StatusBadge status={statusById.get(row.original.status_id)} />
           ),
@@ -244,13 +255,29 @@ export function IssueTable({
         id: "priority",
         header: COLUMN_LABEL.priority,
         accessorFn: (r) => idx(ISSUE_PRIORITIES)(r.priority),
-        cell: ({ row }) => (
-          <PrioritySelect
-            value={row.original.priority}
-            disabled={!canEdit || Boolean(row.original.archived_at)}
-            onChange={(priority) => save(row.original.id, { priority })}
-          />
-        ),
+        cell: ({ row }) =>
+          canEdit && !row.original.archived_at ? (
+            <LazySelect
+              label={`${it.issue.fields.priority}: ${it.issue.priorities[row.original.priority]}`}
+              display={
+                <>
+                  <PriorityIcon priority={row.original.priority} />
+                  <span className="truncate">{it.issue.priorities[row.original.priority]}</span>
+                </>
+              }
+            >
+              <PrioritySelect
+                defaultOpen
+                value={row.original.priority}
+                onChange={(priority) => save(row.original.id, { priority })}
+              />
+            </LazySelect>
+          ) : (
+            <span className="flex items-center gap-2 px-2 text-sm">
+              <PriorityIcon priority={row.original.priority} />
+              {it.issue.priorities[row.original.priority]}
+            </span>
+          ),
       },
       {
         id: "labels",
@@ -399,7 +426,7 @@ export function IssueTable({
     count: items.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
+    overscan: 6,
   });
   const virtualItems = virtualizer.getVirtualItems();
   const padTop = virtualItems[0]?.start ?? 0;

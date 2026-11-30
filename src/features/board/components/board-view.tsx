@@ -519,9 +519,10 @@ function ColumnHeader({
   def: ColumnDef;
   count: number;
   collapsed: boolean;
-  onToggle: () => void;
+  /** Null where columns cannot be collapsed (one column at a time on mobile). */
+  onToggle: (() => void) | null;
 }) {
-  if (collapsed) {
+  if (collapsed && onToggle) {
     return (
       <div className="flex w-10 shrink-0 flex-col items-center gap-2">
         <Button
@@ -547,17 +548,19 @@ function ColumnHeader({
       <span className="text-muted-foreground text-xs tabular-nums" data-testid="board-count">
         {count}
       </span>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="ml-auto"
-        aria-expanded
-        aria-label={t(it.board.collapseColumn, { name: def.name })}
-        title={t(it.board.collapseColumn, { name: def.name })}
-        onClick={onToggle}
-      >
-        <ChevronsRightLeft />
-      </Button>
+      {onToggle ? (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="ml-auto"
+          aria-expanded
+          aria-label={t(it.board.collapseColumn, { name: def.name })}
+          title={t(it.board.collapseColumn, { name: def.name })}
+          onClick={onToggle}
+        >
+          <ChevronsRightLeft />
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -625,7 +628,7 @@ function Column({
     >
       {withHeader ? (
         <div className="px-2.5 pt-2.5 pb-1.5">
-          <ColumnHeader def={def} count={count} collapsed={false} onToggle={onToggle} />
+          <ColumnHeader def={def} count={count} collapsed={false} onToggle={mobile ? null : onToggle} />
         </div>
       ) : null}
       <div

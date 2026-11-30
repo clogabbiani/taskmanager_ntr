@@ -6,7 +6,7 @@
  * value once the user commits (select, Enter, blur, slider release).
  */
 import { useEffect, useState } from "react";
-import { CalendarIcon, Check, Plus, X } from "lucide-react";
+import { CalendarIcon, Check, ChevronDown, Plus, X } from "lucide-react";
 import { it as dayPickerIt } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -31,7 +31,13 @@ import {
 } from "../model";
 import { AvatarStack, IssueTypeIcon, LabelChip, PriorityIcon, RiskDot, StatusDot, UserAvatar } from "./bits";
 
-type Base = { disabled?: boolean; className?: string; "aria-label"?: string };
+type Base = {
+  disabled?: boolean;
+  className?: string;
+  "aria-label"?: string;
+  /** Mount already open (lazy table cells mount the editor on first use). */
+  defaultOpen?: boolean;
+};
 
 const triggerClass = "h-8 w-full justify-start gap-2 px-2 font-normal";
 
@@ -46,7 +52,7 @@ export function StatusSelect({
   ...base
 }: Base & { statuses: StatusRow[]; value: string; onChange: (id: string) => void }) {
   return (
-    <Select value={value} onValueChange={onChange} disabled={base.disabled}>
+    <Select value={value} onValueChange={onChange} disabled={base.disabled} defaultOpen={base.defaultOpen}>
       <SelectTrigger
         size="sm"
         className={cn(triggerClass, base.className)}
@@ -72,7 +78,12 @@ export function PrioritySelect({
   ...base
 }: Base & { value: IssuePriority; onChange: (v: IssuePriority) => void }) {
   return (
-    <Select value={value} onValueChange={(v) => onChange(v as IssuePriority)} disabled={base.disabled}>
+    <Select
+      value={value}
+      onValueChange={(v) => onChange(v as IssuePriority)}
+      disabled={base.disabled}
+      defaultOpen={base.defaultOpen}
+    >
       <SelectTrigger
         size="sm"
         className={cn(triggerClass, base.className)}
@@ -142,6 +153,40 @@ export function TypeSelect({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/**
+ * Mounts a select only when the user reaches for it. A closed Radix Select
+ * still mounts every option to resolve its label, so a list with one or two
+ * selects per row is slow to appear and shows empty triggers for a moment.
+ * Until the first click (or Enter) this renders a look-alike button with the
+ * current value; then `children` — the real select, with `defaultOpen` —
+ * takes its place.
+ */
+export function LazySelect({
+  label,
+  display,
+  children,
+}: {
+  /** Accessible name: field and current value, e.g. "Stato: To Do". */
+  label: string;
+  display: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const [armed, setArmed] = useState(false);
+  if (armed) return children;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-haspopup="listbox"
+      className="border-input hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-ring/50 flex h-8 w-full items-center justify-start gap-2 rounded-md border bg-transparent px-2 text-sm font-normal whitespace-nowrap outline-none focus-visible:ring-3"
+      onClick={() => setArmed(true)}
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-2 truncate">{display}</span>
+      <ChevronDown aria-hidden="true" className="text-muted-foreground size-4 shrink-0 opacity-50" />
+    </button>
   );
 }
 

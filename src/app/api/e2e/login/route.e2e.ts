@@ -1,0 +1,40 @@
+/**
+ * TEST ONLY — sign-in without Google for Playwright (ADR-007).
+ *
+ * This file is a route only when E2E_AUTH_BYPASS=1 and NODE_ENV=test (see
+ * `pageExtensions` in next.config.ts): production builds never compile it and
+ * the URL answers 404. It signs in a pre-created test user with email and
+ * password through the normal Supabase client (anon key), then runs the same
+ * allow-list check as the OAuth callback. No elevated key is used here.
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { safeNextPath } from "@/features/auth/redirect";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  // Second guard, at run time, in case the file is ever compiled by mistake.
+  if (process.env.E2E_AUTH_BYPASS !== "1" || process.env.NODE_ENV === "production") {
+    return new NextResponse(null, { status: 404 });
+  }
+
+  const email = process.env.E2E_USER_EMAIL;
+  const password = process.env.E2E_USER_PASSWORD;
+  if (!email || !password) {
+    return NextResponse.json({ error: "E2E_USER_EMAIL and E2E_USER_PASSWORD are required" }, { status: 500 });
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return NextResponse.json({ error: error.message }, { status: 401 });
+
+  const { data: allowed, error: claimError } = await supabase.rpc("claim_signin");
+  if (claimError || allowed !== true) {
+    await supabase.auth.signOut();
+    return NextResponse.json({ error: "test user is not in allowed_signins" }, { status: 403 });
+  }
+
+  const { searchParams, origin } = request.nextUrl;
+  return NextResponse.redirect(new URL(safeNextPath(searchParams.get("next")), origin));
+}

@@ -29,6 +29,13 @@
       "when": 1793556352640,
       "tag": "0003_m1_rls_and_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796058722460,
+      "tag": "0004_realtime_publication",
+      "breakpoints": true
     }
   ]
 }

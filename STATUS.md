@@ -7,7 +7,52 @@ Aggiornato: 2026-11-30 (sessione 4, M2 Viste)
 - Fase 1, milestone corrente: **M2 Viste**, in tre PR (vedi `docs/PROMPT_M2.md`):
   - PR 1 `feat/m2-timeline` — parser Jira + seed DEMO, Timeline/Gantt: **codice pronto**, verifiche sul DB reale bloccate (vedi Escalation).
   - PR 2 `feat/m2-board-calendar` (figlia della PR 1) — Kanban e Calendario: **codice pronto**, stesse verifiche bloccate.
-  - PR 3 `feat/m2-mytasks-realtime` (figlia della PR 2) — I miei task, Realtime, Playwright in CI, rifiniture: da fare.
+  - PR 3 `feat/m2-mytasks-realtime` (figlia della PR 2) — I miei task, Realtime, Playwright in CI, rifiniture: **codice pronto**, stesse verifiche bloccate; job CI `e2e` mai eseguito.
+- **Codice M2 completo.** La DoD va verificata a mano da Claudio (checklist sotto) dopo aver riattivato il progetto Supabase.
+
+## DoD M2 — checklist per Claudio
+Prerequisiti, nell'ordine: riattivare il progetto Supabase (vedi Escalation) → aprire le tre PR dai link stampati da `git push` e controllare la CI → `pnpm db:migrate` sul DB reale (migrazione `0004`, Realtime) → `pnpm db:seed:demo` → merge PR 1 → 2 → 3 → deploy Vercel. Nel dashboard Supabase controllare che Realtime sia attivo (Database → Publications: `supabase_realtime` con `issues`, `issue_assignees`, `issue_labels`, `statuses`).
+
+- [ ] "Sposto una card su Kanban e la vedo muoversi in un secondo browser."
+- [ ] "Trascino una barra sul Gantt e le date cambiano."
+- [ ] "Il Gantt con 77 issue è fluido."
+
+### 8 verifiche manuali sul progetto DEMO
+1. **Kanban in due browser**: apri `/p/DEMO?v=board` in due browser (o finestra normale + anonima, due utenti). Sposta una card da To Do a In Progress nel primo: entro circa un secondo si sposta anche nel secondo, senza ricaricare. Nel primo la card non "torna indietro" nemmeno per un attimo.
+2. **Kanban, raggruppamenti**: Colonne → "Per assegnatario". Sposta una card di Claudio nella colonna di Edoardo: nel pannello l'assegnatario è cambiato (Edoardo aggiunto, Claudio tolto). Attiva "Swimlane per epic". Con una card a fuoco, `Alt+→` la sposta nella colonna accanto. Clic sulla card apre il pannello, il trascinamento no.
+3. **Drag sul Gantt**: `/p/DEMO?v=timeline`, zoom Mese (tasto `-`). Trascina una barra di qualche giorno e allunga il bordo destro di un'altra: apri il pannello e controlla Inizio e Scadenza; nella tab Attività ci sono i due cambi di data.
+4. **Gantt, pianificazione e fluidità**: scorri in fondo a "Non pianificate", trascina la maniglia di DEMO-31 sulla timeline: compare la barra (inizio = punto di rilascio, fine = inizio + giorni pianificati, o +5). Scorri su e giù e cambia zoom con `+`/`-`: nessuno scatto. Comprimi un'epic, salva la vista (condivisa) e riaprila dalla sidebar: zoom ed epic compresse sono quelli salvati.
+5. **Calendario**: `/p/DEMO?v=calendar`, vai a marzo 2026 con le frecce. Trascina un chip su un altro giorno e controlla la scadenza nel pannello. Clic su un giorno vuoto → "Nuova issue" con quella scadenza. Lunedì è il primo giorno; "Oggi" riporta al mese corrente con il giorno evidenziato.
+6. **I miei task**: `/me` dalla sidebar. Le sezioni sono Scadute / Oggi / Questa settimana / Più avanti / Senza data con il contatore; il badge rosso in sidebar è il numero delle scadute. Cambia lo stato di un task in Done: sparisce dalla lista. Attiva "Considera Review come completato": spariscono i task in Review.
+7. **Mobile** (telefono vero): Kanban = una colonna alla volta, swipe orizzontale, tab delle colonne in alto; Timeline in sola lettura con zoom a settimana e scroll orizzontale; Calendario a lista settimanale; il dettaglio si apre a tutto schermo.
+8. **Rifiniture**: nella descrizione di un'issue il pulsante Link apre un popover (Indirizzo + Testo), non più la finestra del browser; un indirizzo `javascript:` viene rifiutato. In Tabella lo stato e la priorità si cambiano ancora con un clic sulla cella.
+
+## M2 — PR 3 (I miei task, Realtime, CI, rifiniture)
+- **I miei task** `/me` (`src/features/my-tasks/`; `/my-tasks` reindirizza): issue assegnate a me, non archiviate, non in categoria `done`, di tutti i progetti leggibili; sezioni Scadute / Oggi / Questa settimana (fino a domenica) / Più avanti / Senza data con contatore; riga compatta con chiave, titolo, progetto, stato e avanzamento modificabili, scadenza. Interruttore "Considera Review come completato" (spento di default, ricordato nel browser). Link in sidebar sopra i progetti con badge delle scadute. Logica pura in `buckets.ts` (6 test).
+- **Realtime** (ADR-006, `src/features/realtime/`): migrazione `0004_realtime_publication.sql` (idempotente, provata su PGlite) aggiunge `issues`, `issue_assignees`, `issue_labels`, `statuses` a `supabase_realtime`. Un canale per progetto aperto invalida le query TanStack; al massimo un refetch ogni 500 ms; eventi ignorati mentre una mutazione locale è in corso (niente flicker); rilettura alla riconnessione. Scheduler puro con 7 test.
+- **Playwright in CI** (ADR-007): job `e2e` con stack Supabase locale (`supabase start`), migrazioni, seed, `pnpm e2e:user`, poi `pnpm test:e2e`. Login di test in `src/app/api/e2e/login/route.e2e.ts`, compilato solo con `E2E_AUTH_BYPASS=1` e `NODE_ENV=test`; nessuna chiave privilegiata. Verificato in locale: route presente in `next dev` di test, **404 nel build di produzione anche con il flag impostato**; lo stesso controllo è uno step del job `verify`. `supabase/config.toml` entra nel repo (era non tracciato).
+- **Rifiniture M1**: il link nella descrizione usa un popover shadcn (indirizzo + testo, validazione, rimozione); tutti i tab abilitati.
+- **Prestazioni**: in Tabella e in "I miei task" i Select Radix di riga vengono montati solo al primo uso (`LazySelect`): un Select chiuso monta comunque tutte le opzioni, ed erano due per riga.
+- Nuovi E2E: `e2e/auth.setup.ts`, `e2e/app/my-tasks.spec.ts`, `e2e/app/description-link.spec.ts` (oltre a timeline, board, calendar delle PR 1 e 2).
+- Test a fine PR 3: 262 Vitest.
+
+### Prestazioni misurate (PROMPT_M2 §15)
+Build di produzione (`next build` + `next start`), Chromium headless di Playwright, viewport 1440×900, dati DEMO caricati in memoria (anteprima locale senza backend, non committata). Tempo dal clic sul tab al secondo frame dopo la comparsa della vista, mediana di 5 passaggi (min–max):
+
+| Vista | 77 issue | 500 issue (`--size 500`) |
+|---|---|---|
+| Tabella | 125 ms (122–156) | 123 ms (121–169) |
+| Kanban | 103 ms (80–157) | 153 ms (119–240) |
+| Timeline | 62 ms (49–104) | 71 ms (55–104) |
+| Calendario | 41 ms (36–74) | 59 ms (52–91) |
+
+Tutte sotto 1 s (§6.1). Con 500 issue il Kanban monta 140 card (due colonne virtualizzate), la Timeline 26 barre. Prima di `LazySelect` la Tabella impiegava circa 0,9–1,2 s (misurata con la macchina sotto carico; nelle stesse condizioni dopo la modifica circa 0,35 s). **Limite della misura**: non comprende il tempo di rete di Supabase, che sul DB reale non è stato possibile misurare.
+
+### Verifiche fatte e non fatte (PR 3)
+- Fatte: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, `next build` senza avvisi, `drizzle-kit check` e generate senza differenze. In Chromium headless sull'anteprima locale: Tabella (cella pigra con mouse e tastiera), Kanban (drag reale fra colonne, comprimi colonna), Timeline (drag, frecce), ruolo viewer senza comandi di modifica, popover dei link (selezione, indirizzo non valido, Esc, nuovo link, rimozione, nessuna finestra del browser), layout a 390 px di Kanban, Timeline e Calendario.
+- **Non fatte**: Realtime fra due browser (serve il DB reale), `pnpm db:migrate` e `pnpm db:seed:demo` sul DB reale, job CI `e2e` (mai eseguito: qui Docker è spento e manca la CLI Supabase), E2E con sessione, prova su telefono, prova in produzione. Le PR non sono aperte: `gh` non è installato, vanno aperte dai link di `git push`.
+
+
 
 ## M2 — PR 1 (prerequisiti e Timeline)
 - **Parser Jira** `src/features/import/jira-parser.ts` (puro, 26 test): mapping di CLAUDE.md §7 campo per campo (descrizione a segmenti, rischio da label con precedenza sulla descrizione, `In linea`/`Obiettivo` come etichette, `start_date` solo se `created` è alle 00:00:00 locali, alias e normalizzazione dei collaboratori esterni, rank per ordine di `created`). M4 lo riusa così com'è.
@@ -133,7 +178,11 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - `activity_log.field` usa nomi logici (`status`, `assignees`, `labels`, `parent`, `description`, `links`…); i valori sono id (stato, utenti, label) risolti in fase di visualizzazione.
 - "member archivia solo le proprie issue" è imposto da trigger (`created_by = auth.uid()`); le chiamate senza JWT (script/service role) non sono limitate.
 - Seed: i ruoli mappati vengono applicati solo se il membro ha ancora il ruolo `member` (non sovrascrive promozioni manuali).
-- Playwright non è in CI: arriva in M2 (deciso). Fino ad allora gira in locale con `pnpm test:e2e`; si può puntare a una preview con `E2E_BASE_URL`.
+- Playwright è in CI dal job `e2e` (ADR-007). In locale: `pnpm test:e2e` con sessione salvata (`pnpm test:e2e:login`) oppure stack locale + `E2E_AUTH_BYPASS=1`; si può puntare a una preview con `E2E_BASE_URL`.
+- Stato delle viste: tutto nell'URL (`v`, filtri, `zoom`, `collapsed`, `by`, `lanes`, `cal`), scritto con `history.replaceState`. Le viste di progetto condividono `useProjectData` e la query delle issue: cambiare tab non ricarica i dati.
+- Drag & drop: la cache TanStack viene aggiornata in modo sincrono prima della mutazione (`useMoveCard`, `useUpdateIssueNow`), altrimenti l'elemento tornerebbe al posto di partenza per un frame.
+- Kanban con swimlane: trascinare una card in un'altra lane non cambia l'epic (cambia solo la colonna). Per spostare un task fra epic: raggruppamento "Per epic".
+- Timeline: un'issue con una sola data è disegnata come barra di un giorno; trascinarla imposta entrambe le date.
 
 ## Domande aperte (vedi CLAUDE.md §10)
 - ~~Q1 dominio Workspace~~ — **risolta**: `ntrbiosensors.com`.
@@ -144,8 +193,12 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 ## Idee (Fase 2+, non implementare)
 - Filtri della tabella lato server (PostgREST) se un progetto supera qualche migliaio di issue (ADR-003).
 - Ribilanciamento dei rank con uno script se le chiavi diventassero lunghe (ADR-002).
-- Editor link della descrizione con popover invece di `window.prompt`.
+- Timeline: auto-scroll orizzontale mentre si trascina una barra vicino al bordo (oggi l'intervallo ha un margine e si ricalcola dopo il salvataggio).
+- Kanban: spostare una card fra swimlane per cambiarne l'epic.
+- "I miei task": canale Realtime dedicato (oggi si aggiorna al focus della finestra e dopo ogni modifica).
+- Calendario: mostrare anche l'intervallo inizio–scadenza come barra su più giorni.
+- Eliminazione di una vista salvata con dialog shadcn invece di `window.confirm` (resto di M1).
 
 ## Prossimo passo
-- Claudio: `pnpm db:migrate` sul DB reale, merge PR 1 → PR 2 → PR 3, verifica DoD M1 con la checklist sopra.
-- Poi M2: Gantt per primo (ADR sulla libreria), Kanban, Calendario, I miei task, Realtime, Playwright in CI.
+- Claudio: riattivare il progetto Supabase; aprire le tre PR (`feat/m2-timeline` → `main`, `feat/m2-board-calendar` → `feat/m2-timeline`, `feat/m2-mytasks-realtime` → `feat/m2-board-calendar`, oppure tutte verso `main` mergiando in ordine); guardare il primo run del job `e2e`; `pnpm db:migrate` + `pnpm db:seed:demo`; merge; checklist DoD M2 e le 8 verifiche.
+- Poi M3: commenti Tiptap + menzioni, allegati, activity log, notifiche in-app ed email.

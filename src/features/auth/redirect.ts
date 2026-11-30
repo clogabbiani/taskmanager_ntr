@@ -1,5 +1,8 @@
-/** Routes reachable without a session. */
-const PUBLIC_PREFIXES = ["/login", "/unauthorized", "/auth/"];
+/**
+ * Routes reachable without a session. /api/e2e/ holds the test-only sign-in
+ * route (ADR-007): outside test runs nothing exists there, so it answers 404.
+ */
+const PUBLIC_PREFIXES = ["/login", "/unauthorized", "/auth/", "/api/e2e/"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));

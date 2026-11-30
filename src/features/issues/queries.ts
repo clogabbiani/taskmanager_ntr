@@ -47,6 +47,7 @@ export const queryKeys = {
   collaborators: (workspaceId: string) => ["collaborators", workspaceId] as const,
   search: (q: string) => ["search", q] as const,
   parents: (projectId: string, type: IssueType) => ["issues", "parents", projectId, type] as const,
+  projectLinks: (projectId: string) => ["issue", "project-links", projectId] as const,
 };
 
 export async function fetchProjectIssues(
@@ -162,6 +163,39 @@ export async function fetchLinks(supabase: SupabaseClient, issueId: string): Pro
 /** An issue is blocked while an issue that blocks it is not in a "done" status. */
 export const isBlocked = (links: readonly IssueLink[]) =>
   links.some((l) => l.kind === "blocks" && l.direction === "incoming" && l.other.status_category !== "done");
+
+export type ProjectLink = {
+  id: string;
+  kind: LinkKind;
+  from_issue_id: string;
+  to_issue_id: string;
+  /** Status category of the source issue (it may live in another project). */
+  from_category: StatusCategory;
+};
+
+/** Links pointing to issues of a project: enough for "blocked" badges and timeline arrows. */
+export async function fetchProjectLinks(supabase: SupabaseClient, projectId: string): Promise<ProjectLink[]> {
+  const { data, error } = await supabase
+    .from("issue_links")
+    .select(
+      "id, kind, from_issue_id, to_issue_id, source:issues!issue_links_from_issue_id_issues_id_fk(statuses(category)), target:issues!issue_links_to_issue_id_issues_id_fk!inner(project_id)",
+    )
+    .eq("target.project_id", projectId);
+  if (error) throw error;
+  type Raw = Omit<ProjectLink, "from_category"> & { source: { statuses: { category: StatusCategory } | null } | null };
+  return (data as unknown as Raw[]).map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    from_issue_id: r.from_issue_id,
+    to_issue_id: r.to_issue_id,
+    from_category: r.source?.statuses?.category ?? "todo",
+  }));
+}
+
+/** Ids of the issues blocked by an issue that is not done yet. */
+export function blockedIssueIds(links: readonly ProjectLink[]): Set<string> {
+  return new Set(links.filter((l) => l.kind === "blocks" && l.from_category !== "done").map((l) => l.to_issue_id));
+}
 
 export async function fetchActivity(supabase: SupabaseClient, issueId: string): Promise<ActivityRow[]> {
   const { data, error } = await supabase

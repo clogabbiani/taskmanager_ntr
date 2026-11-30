@@ -33,7 +33,7 @@ import { it } from "@/i18n/it";
 import { useSupabase } from "@/lib/supabase/use-supabase";
 import { createView, deleteView, updateView } from "../actions";
 import { fetchSavedViews, savedViewsKey, type SavedView } from "../queries";
-import type { ViewState } from "../use-view-state";
+import type { ViewKind, ViewState } from "../use-view-state";
 
 export function useSavedViews() {
   const supabase = useSupabase();
@@ -44,23 +44,32 @@ export function useSavedViews() {
   });
 }
 
-export function SavedViewsMenu({ projectId, state }: { projectId: string; state: ViewState }) {
+export function SavedViewsMenu({
+  projectId,
+  state,
+  kind = "table",
+}: {
+  projectId: string;
+  state: ViewState;
+  /** Saved views are listed and created per view kind (table, board, timeline, calendar). */
+  kind?: ViewKind;
+}) {
   const { member } = useApp();
   const qc = useQueryClient();
   const { data: all = [] } = useSavedViews();
-  const views = all.filter((v) => v.project_id === projectId && v.kind === "table");
+  const views = all.filter((v) => v.project_id === projectId && v.kind === kind);
   const current = views.find((v) => v.id === state.viewId);
   const [dialog, setDialog] = useState(false);
   const [name, setName] = useState("");
   const [shared, setShared] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: savedViewsKey(member.workspaceId) });
 
-  // A link with only ?view=<id> (sidebar) loads that view's filters, sort and columns.
+  // A link with only ?view=<id> (sidebar) loads that view's filters, sort, columns and settings.
   const params = useSearchParams();
-  const onlyView = [...params.keys()].every((k) => k === "view");
+  const onlyView = [...params.keys()].every((k) => k === "view" || k === "v");
   useEffect(() => {
     if (current && onlyView && (current.config.query || current.config.columns)) {
-      state.applyView(current.id, current.config);
+      state.applyView(current.id, current.config, kind);
     }
     // Run when the selected view or its data arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,14 +77,12 @@ export function SavedViewsMenu({ projectId, state }: { projectId: string; state:
 
   const save = useMutation({
     mutationFn: () =>
-      unwrap(
-        createView({ project_id: projectId, name, kind: "table", config: state.currentConfig(), is_shared: shared }),
-      ),
+      unwrap(createView({ project_id: projectId, name, kind, config: state.currentConfig(), is_shared: shared })),
     onSuccess: ({ id }) => {
       toast.success(it.views.saved);
       setDialog(false);
       void refresh();
-      state.applyView(id, state.currentConfig());
+      state.applyView(id, state.currentConfig(), kind);
     },
     onError: toastError,
   });
@@ -120,7 +127,7 @@ export function SavedViewsMenu({ projectId, state }: { projectId: string; state:
             <p className="text-muted-foreground px-2 py-1.5 text-xs">{it.views.none}</p>
           ) : (
             views.map((v) => (
-              <DropdownMenuItem key={v.id} onSelect={() => state.applyView(v.id, v.config)}>
+              <DropdownMenuItem key={v.id} onSelect={() => state.applyView(v.id, v.config, kind)}>
                 {v.is_shared ? <Users aria-label={it.views.shared} /> : <Bookmark aria-label={it.views.personal} />}
                 <span className="truncate">{v.name}</span>
                 {v.id === state.viewId ? <Check className="ml-auto" /> : null}

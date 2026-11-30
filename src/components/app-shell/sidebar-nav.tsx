@@ -14,7 +14,7 @@ import { useApp } from "./app-context";
 function ProjectViews({ project, onNavigate }: { project: ProjectSummary; onNavigate?: () => void }) {
   const { data: views = [] } = useSavedViews();
   const params = useSearchParams();
-  const mine = views.filter((v) => v.project_id === project.id && v.kind === "table");
+  const mine = views.filter((v) => v.project_id === project.id);
   if (mine.length === 0) return null;
   return (
     <ul className="mt-0.5 ml-5 flex flex-col gap-0.5 border-l pl-2" aria-label={`${it.views.title} ${project.key}`}>
@@ -23,7 +23,8 @@ function ProjectViews({ project, onNavigate }: { project: ProjectSummary; onNavi
         return (
           <li key={v.id}>
             <Link
-              href={`/p/${project.key}?view=${v.id}`}
+              href={`/p/${project.key}?view=${v.id}${v.kind === "table" ? "" : `&v=${v.kind}`}`}
+              title={it.project.views[v.kind]}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(itemClass, "py-1 text-xs", active && "bg-sidebar-accent font-medium")}

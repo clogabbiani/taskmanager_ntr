@@ -5,8 +5,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Bookmark, ListTodo, Lock, Settings, Users } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { canAdmin } from "@/features/auth/permissions";
+import { useOverdueCount } from "@/features/my-tasks/hooks";
 import type { ProjectSummary } from "@/features/projects/queries";
 import { useSavedViews } from "@/features/views/components/saved-views-menu";
+import { t } from "@/i18n/format";
 import { it } from "@/i18n/it";
 import { cn } from "@/lib/utils";
 import { useApp } from "./app-context";
@@ -50,18 +52,29 @@ export function SidebarNav({ projects, onNavigate }: { projects: ProjectSummary[
   const pathname = usePathname();
   const { member } = useApp();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const overdue = useOverdueCount();
 
   return (
     <nav className="flex flex-col gap-6 p-3" aria-label={it.nav.projects}>
       <div className="flex flex-col gap-1">
         <Link
-          href="/my-tasks"
+          href="/me"
           onClick={onNavigate}
-          aria-current={isActive("/my-tasks") ? "page" : undefined}
-          className={cn(itemClass, isActive("/my-tasks") && "bg-sidebar-accent font-medium")}
+          aria-current={isActive("/me") ? "page" : undefined}
+          className={cn(itemClass, isActive("/me") && "bg-sidebar-accent font-medium")}
         >
           <ListTodo aria-hidden="true" className="size-4" />
           {it.nav.myTasks}
+          {overdue > 0 ? (
+            <span
+              className="bg-destructive ml-auto rounded-full px-1.5 py-0.5 text-[10px] leading-none font-semibold text-white tabular-nums"
+              aria-label={t(it.myTasks.overdueBadge, { n: overdue })}
+              title={t(it.myTasks.overdueBadge, { n: overdue })}
+              data-testid="me-overdue"
+            >
+              {overdue}
+            </span>
+          ) : null}
         </Link>
       </div>
 

@@ -182,7 +182,13 @@ export const it = {
       orderedList: "Elenco numerato",
       code: "Codice",
       link: "Link",
-      linkPrompt: "Indirizzo del link",
+      linkUrl: "Indirizzo",
+      linkUrlPlaceholder: "https://…",
+      linkText: "Testo",
+      linkTextPlaceholder: "Testo da mostrare",
+      linkApply: "Applica",
+      linkRemove: "Rimuovi link",
+      linkInvalid: "Inserisci un indirizzo valido (https://, http:// o mailto:).",
     },
     children: {
       epic: "Task dell'epic",
@@ -465,7 +471,20 @@ export const it = {
   },
   myTasks: {
     title: "I miei task",
-    placeholder: 'La vista "I miei task" arriva con la milestone M2.',
+    count: "{n} da completare",
+    empty: "Nessun task assegnato a te da completare.",
+    reviewAsDone: "Considera Review come completato",
+    overdueBadge: "{n} scaduti",
+    sections: {
+      overdue: "Scadute",
+      today: "Oggi",
+      week: "Questa settimana",
+      later: "Più avanti",
+      none: "Senza data",
+    },
+  },
+  realtime: {
+    offline: "Aggiornamenti in tempo reale non disponibili: ricarica per vedere le ultime modifiche.",
   },
   home: {
     title: "Benvenuto in TASKME",

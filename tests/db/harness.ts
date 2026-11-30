@@ -63,3 +63,19 @@ export async function asUser<T>(
     await db.query(`SELECT set_config('request.jwt.claims', '', false)`);
   }
 }
+
+const JSON_OIDS = new Set([114, 3802]);
+
+/**
+ * Runs a query binding the parameters the way postgres.js does: the server
+ * says which type each placeholder has, and json/jsonb ones are serialised with
+ * JSON.stringify whatever the value is (postgres/src/types.js). PGlite alone
+ * passes strings through, so it accepts payloads the real driver would break.
+ */
+export async function queryLikePostgresJs<T>(db: PGlite, sql: string, params: unknown[] = []): Promise<T[]> {
+  const { queryParams } = await db.describeQuery(sql);
+  const bound = params.map((value, i) =>
+    JSON_OIDS.has(queryParams[i]?.dataTypeID ?? 0) ? JSON.stringify(value) : value,
+  );
+  return (await db.query<T>(sql, bound)).rows;
+}

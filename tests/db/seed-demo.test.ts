@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
@@ -5,7 +6,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { inflate } from "../../scripts/lib/demo-plan";
 import { applyImport, type Exec } from "../../scripts/lib/import-apply";
 import { planImport, type JiraExport, type UserMapping } from "../../src/features/import/jira-parser";
-import { createTestDb } from "./harness";
+import { jsonArg, jsonParam } from "../../scripts/lib/json-param";
+import { createTestDb, queryLikePostgresJs } from "./harness";
 
 const WS = "00000000-0000-0000-0000-0000000000a1";
 const root = path.resolve(__dirname, "../..");
@@ -23,7 +25,8 @@ const scalar = async <T>(sql: string, params: unknown[] = []) =>
 
 beforeAll(async () => {
   db = await createTestDb();
-  exec = async (sql, params = []) => (await db.query(sql, params)).rows as never;
+  // Parameters bound as postgres.js binds them, the driver of the real script.
+  exec = async (sql, params = []) => (await queryLikePostgresJs(db, sql, params)) as never;
   await db.exec(`INSERT INTO workspaces (id, name, slug) VALUES ('${WS}', 'NTR Biosensors', 'ntr-biosensors')`);
   // Every mapped user with an email exists, except the last one (falls back to external collaborators).
   const users = mapping.users.filter((u) => u.email).slice(0, -1);
@@ -35,6 +38,38 @@ beforeAll(async () => {
     await db.query(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'admin')`, [WS, id]);
   }
   await db.exec(`INSERT INTO projects (workspace_id, key, name) VALUES ('${WS}', 'NBI', 'NBI')`);
+});
+
+describe("JSON parameters (scripts/lib/json-param)", () => {
+  const rows = [{ n: 1 }, { n: 2 }];
+
+  it("reach jsonb_to_recordset as an array with the postgres.js binding", async () => {
+    const result = await exec<{ n: number }>(`SELECT n FROM jsonb_to_recordset(${jsonArg(1)}) AS x(n int)`, [
+      jsonParam(rows),
+    ]);
+    expect(result).toEqual(rows);
+  });
+
+  it("would break with a stringified payload bound to a jsonb placeholder", async () => {
+    await expect(
+      exec(`SELECT n FROM jsonb_to_recordset($1::jsonb) AS x(n int)`, [JSON.stringify(rows)]),
+    ).rejects.toThrow(/non-array/);
+  });
+});
+
+describe("pnpm db:seed:demo --dry-run", () => {
+  it("prints the report without a database", () => {
+    const tsx = path.join(root, "node_modules/tsx/dist/cli.mjs");
+    const out = execFileSync(process.execPath, [tsx, "scripts/seed-demo.ts", "--dry-run"], {
+      cwd: root,
+      encoding: "utf8",
+      // Empty on purpose: a dry run must not need (or reach) the database.
+      env: { ...process.env, DATABASE_URL: "" },
+    });
+    expect(out).toContain("77 issue");
+    expect(out).toContain("epic 12, task 65");
+    expect(out).toContain("Dry run");
+  }, 60_000);
 });
 
 describe("applyImport (pnpm db:seed:demo)", () => {

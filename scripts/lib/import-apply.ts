@@ -5,6 +5,7 @@
  * PGlite (tests). Meant for direct connections that bypass RLS.
  */
 import type { ImportedIssue } from "../../src/features/import/jira-parser";
+import { jsonArg, jsonParam } from "./json-param";
 
 export type Exec = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 
@@ -121,7 +122,7 @@ export async function applyImport(exec: Exec, options: ApplyOptions): Promise<Ap
               x.priority::issue_priority, x.start_date, x.due_date, x.planned_days, x.progress, x.risk::issue_risk,
               ARRAY(SELECT jsonb_array_elements_text(x.external_collaborators)), x.rank, x.created_by,
               x.created_at, x.updated_at
-       FROM jsonb_to_recordset($2::jsonb) AS x(
+       FROM jsonb_to_recordset(${jsonArg(2)}) AS x(
               number int, type text, parent_number int, title text, description text, status_id uuid, priority text,
               start_date date, due_date date, planned_days int, progress smallint, risk text,
               external_collaborators jsonb, rank text, created_by uuid, created_at timestamptz, updated_at timestamptz)
@@ -134,7 +135,7 @@ export async function applyImport(exec: Exec, options: ApplyOptions): Promise<Ap
          risk = EXCLUDED.risk, external_collaborators = EXCLUDED.external_collaborators, rank = EXCLUDED.rank,
          created_by = EXCLUDED.created_by, created_at = EXCLUDED.created_at, archived_at = NULL
        RETURNING id, number, (xmax = 0) AS inserted`,
-      [projectId, JSON.stringify(batch)],
+      [projectId, jsonParam(batch)],
     );
     inserted += result.filter((r) => r.inserted).length;
     updated += result.filter((r) => !r.inserted).length;
@@ -151,15 +152,15 @@ export async function applyImport(exec: Exec, options: ApplyOptions): Promise<Ap
     );
     await exec(
       `INSERT INTO issue_assignees (issue_id, user_id)
-       SELECT issue_id, user_id FROM jsonb_to_recordset($1::jsonb) AS x(issue_id uuid, user_id uuid)
+       SELECT issue_id, user_id FROM jsonb_to_recordset(${jsonArg(1)}) AS x(issue_id uuid, user_id uuid)
        ON CONFLICT DO NOTHING`,
-      [JSON.stringify(assignees)],
+      [jsonParam(assignees)],
     );
     await exec(
       `INSERT INTO issue_labels (issue_id, label_id)
-       SELECT issue_id, label_id FROM jsonb_to_recordset($1::jsonb) AS x(issue_id uuid, label_id uuid)
+       SELECT issue_id, label_id FROM jsonb_to_recordset(${jsonArg(1)}) AS x(issue_id uuid, label_id uuid)
        ON CONFLICT DO NOTHING`,
-      [JSON.stringify(issueLabels)],
+      [jsonParam(issueLabels)],
     );
     const created = result
       .filter((r) => r.inserted)
@@ -175,8 +176,8 @@ export async function applyImport(exec: Exec, options: ApplyOptions): Promise<Ap
     await exec(
       `INSERT INTO activity_log (issue_id, actor_id, action, new_value, created_at)
        SELECT issue_id, actor_id, 'created', new_value, created_at
-       FROM jsonb_to_recordset($1::jsonb) AS x(issue_id uuid, actor_id uuid, new_value jsonb, created_at timestamptz)`,
-      [JSON.stringify(created)],
+       FROM jsonb_to_recordset(${jsonArg(1)}) AS x(issue_id uuid, actor_id uuid, new_value jsonb, created_at timestamptz)`,
+      [jsonParam(created)],
     );
   }
 

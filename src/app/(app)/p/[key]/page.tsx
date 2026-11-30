@@ -2,12 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { requireMember } from "@/features/auth/session";
-import { IssueTable } from "@/features/issues/components/issue-table";
+import { ProjectViews } from "@/features/projects/components/project-views";
 import { getProjectByKey } from "@/features/projects/queries";
-import { PROJECT_VIEWS } from "@/features/projects/views";
 import { it } from "@/i18n/it";
 
 type Params = Promise<{ key: string }>;
@@ -34,34 +31,9 @@ export default async function ProjectPage({ params }: { params: Params }) {
         ) : null}
       </header>
 
-      <Tabs defaultValue="table">
-        <TabsList>
-          {PROJECT_VIEWS.map((view) =>
-            view.enabled ? (
-              <TabsTrigger key={view.key} value={view.key}>
-                {it.project.views[view.key]}
-              </TabsTrigger>
-            ) : (
-              <Tooltip key={view.key}>
-                <TooltipTrigger asChild>
-                  {/* Wrapper keeps the tooltip working: disabled buttons emit no pointer events. */}
-                  <span tabIndex={0}>
-                    <TabsTrigger value={view.key} disabled>
-                      {it.project.views[view.key]}
-                    </TabsTrigger>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>{it.project.viewComingSoon}</TooltipContent>
-              </Tooltip>
-            ),
-          )}
-        </TabsList>
-        <TabsContent value="table">
-          <Suspense>
-            <IssueTable projectId={project.id} projectKey={project.key} />
-          </Suspense>
-        </TabsContent>
-      </Tabs>
+      <Suspense>
+        <ProjectViews projectId={project.id} projectKey={project.key} />
+      </Suspense>
     </section>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * View state (ADR-003): filters, sort and grouping live in the URL; column
- * visibility/order/sizes are per-user display preferences kept in
- * localStorage per project. A saved view carries both.
+ * View state (ADR-003): the active view, filters, sort, grouping and the
+ * view-specific settings (timeline zoom, collapsed groups, board grouping…)
+ * live in the URL; column visibility/order/sizes are per-user display
+ * preferences kept in localStorage per project. A saved view carries both.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   parseFilters,
   parseGroup,
@@ -17,6 +18,18 @@ import {
   type SortItem,
   type ViewConfig,
 } from "./filters";
+
+export const VIEW_KINDS = ["table", "board", "timeline", "calendar"] as const;
+export type ViewKind = (typeof VIEW_KINDS)[number];
+
+const isKind = (v: string | null): v is ViewKind => (VIEW_KINDS as readonly string[]).includes(v ?? "");
+
+/**
+ * View-specific settings stored in the URL and in saved views:
+ * zoom + collapsed (timeline), by + lanes (board), cal (calendar mode).
+ */
+export const VIEW_PARAMS = ["zoom", "collapsed", "by", "lanes", "cal"] as const;
+export type ViewParam = (typeof VIEW_PARAMS)[number];
 
 export const COLUMN_IDS = [
   "key",
@@ -56,6 +69,27 @@ export function normaliseColumns(raw: ViewConfig["columns"] | null | undefined):
   return { visible: raw.visible.filter(isColumn), order, sizes };
 }
 
+type Params = { get(name: string): string | null };
+
+/** Query string of a view: filters, sort, grouping and the view-specific settings. */
+export function viewQuery(params: Params, filters: Filters, sort: SortItem[], group: GroupBy): URLSearchParams {
+  const qs = serializeView(filters, sort, group);
+  for (const key of VIEW_PARAMS) {
+    const value = params.get(key);
+    if (value) qs.set(key, value);
+  }
+  return qs;
+}
+
+/** Full URL of a view. The default view (table) and no saved view add nothing. */
+export function viewUrl(basePath: string, query: URLSearchParams, kind: ViewKind, viewId: string | null): string {
+  const qs = new URLSearchParams(query);
+  if (kind !== "table") qs.set("v", kind);
+  if (viewId) qs.set("view", viewId);
+  const str = qs.toString();
+  return str ? `${basePath}?${str}` : basePath;
+}
+
 const storageKey = (projectId: string) => `taskme:columns:${projectId}`;
 
 function readColumns(projectId: string): ColumnState {
@@ -70,10 +104,9 @@ function readColumns(projectId: string): ColumnState {
 /**
  * `basePath` is the view's own URL (e.g. /p/NBI). While the issue side panel is
  * open the URL is /p/NBI/issues/NBI-3 without query: the last params seen on
- * the base path are kept so the table underneath does not lose its filters.
+ * the base path are kept so the view underneath does not lose its state.
  */
 export function useViewState(projectId: string, basePath: string) {
-  const router = useRouter();
   const pathname = usePathname();
   const liveParams = useSearchParams();
   const stable = useRef(liveParams);
@@ -84,15 +117,35 @@ export function useViewState(projectId: string, basePath: string) {
   const sort = useMemo(() => parseSort(params), [params]);
   const group = useMemo(() => parseGroup(params), [params]);
   const viewId = params.get("view");
+  const rawKind = params.get("v");
+  const kind: ViewKind = isKind(rawKind) ? rawKind : "table";
+
+  // The native History API keeps useSearchParams in sync without a server
+  // round trip, so zooming or collapsing a group is instant.
+  const write = useCallback((url: string) => window.history.replaceState(null, "", url), []);
 
   const navigate = useCallback(
-    (f: Filters, s: SortItem[], g: GroupBy, view: string | null = viewId) => {
-      const qs = serializeView(f, s, g);
-      if (view) qs.set("view", view);
-      const str = qs.toString();
-      router.replace(str ? `${basePath}?${str}` : basePath, { scroll: false });
+    (f: Filters, s: SortItem[], g: GroupBy) => write(viewUrl(basePath, viewQuery(params, f, s, g), kind, viewId)),
+    [write, basePath, params, kind, viewId],
+  );
+
+  /** Sets (or clears, with null) view-specific settings. */
+  const setParams = useCallback(
+    (patch: Partial<Record<ViewParam, string | null>>) => {
+      const qs = viewQuery(params, filters, sort, group);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value) qs.set(key, value);
+        else qs.delete(key);
+      }
+      write(viewUrl(basePath, qs, kind, viewId));
     },
-    [router, basePath, viewId],
+    [write, basePath, params, filters, sort, group, kind, viewId],
+  );
+
+  /** Switches view keeping the filters; a saved view belongs to one kind, so it is dropped. */
+  const setKind = useCallback(
+    (next: ViewKind) => write(viewUrl(basePath, viewQuery(params, filters, sort, group), next, null)),
+    [write, basePath, params, filters, sort, group],
   );
 
   const [columns, setColumnsState] = useState<ColumnState>(DEFAULT_COLUMNS);
@@ -112,33 +165,38 @@ export function useViewState(projectId: string, basePath: string) {
 
   /** Applies a saved view: its query string becomes the URL, its columns the display. */
   const applyView = useCallback(
-    (id: string | null, config?: ViewConfig) => {
-      const qs = new URLSearchParams(config?.query ?? "");
-      if (id) qs.set("view", id);
-      const str = qs.toString();
-      router.replace(str ? `${basePath}?${str}` : basePath, { scroll: false });
+    (id: string | null, config?: ViewConfig, viewKind: ViewKind = kind) => {
+      write(viewUrl(basePath, new URLSearchParams(config?.query ?? ""), viewKind, id));
       if (config?.columns) setColumns(normaliseColumns(config.columns));
     },
-    [router, basePath, setColumns],
+    [write, basePath, kind, setColumns],
   );
 
   const currentConfig = useCallback(
     (): ViewConfig => ({
-      query: serializeView(filters, sort, group).toString(),
-      columns: { visible: columns.visible, order: columns.order, sizes: columns.sizes as Record<string, number> },
+      query: viewQuery(params, filters, sort, group).toString(),
+      ...(kind === "table"
+        ? {
+            columns: { visible: columns.visible, order: columns.order, sizes: columns.sizes as Record<string, number> },
+          }
+        : {}),
     }),
-    [filters, sort, group, columns],
+    [params, filters, sort, group, kind, columns],
   );
 
   return {
+    kind,
     filters,
     sort,
     group,
     viewId,
     columns,
+    param: (key: ViewParam) => params.get(key),
     setFilters: (f: Filters) => navigate(f, sort, group),
     setSort: (s: SortItem[]) => navigate(filters, s, group),
     setGroup: (g: GroupBy) => navigate(filters, sort, g),
+    setParams,
+    setKind,
     setColumns,
     applyView,
     currentConfig,

@@ -103,12 +103,21 @@ function ProgressCell({
   );
 }
 
-export function IssueTable({ projectId, projectKey }: { projectId: string; projectKey: string }) {
+export function IssueTable({
+  projectId,
+  projectKey,
+  basePath = `/p/${projectKey}`,
+}: {
+  projectId: string;
+  projectKey: string;
+  /** URL of the page hosting the view (its query string holds the view state). */
+  basePath?: string;
+}) {
   const { member } = useApp();
   const router = useRouter();
   const supabase = useSupabase();
   const qc = useQueryClient();
-  const state = useViewState(projectId, `/p/${projectKey}`);
+  const state = useViewState(projectId, basePath);
   const canEdit = canWrite(member.role);
 
   const { data: issues = [], isLoading } = useQuery({

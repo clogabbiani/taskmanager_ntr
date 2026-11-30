@@ -6,7 +6,7 @@ Aggiornato: 2026-11-30 (sessione 4, M2 Viste)
 - **M0 e M1 chiuse**, mergiate e verificate a mano in produzione (DoD M1 superata sul progetto di prova `TST`).
 - Fase 1, milestone corrente: **M2 Viste**, in tre PR (vedi `docs/PROMPT_M2.md`):
   - PR 1 `feat/m2-timeline` — parser Jira + seed DEMO, Timeline/Gantt: **codice pronto**, verifiche sul DB reale bloccate (vedi Escalation).
-  - PR 2 `feat/m2-board-calendar` (figlia della PR 1) — Kanban e Calendario: da fare.
+  - PR 2 `feat/m2-board-calendar` (figlia della PR 1) — Kanban e Calendario: **codice pronto**, stesse verifiche bloccate.
   - PR 3 `feat/m2-mytasks-realtime` (figlia della PR 2) — I miei task, Realtime, Playwright in CI, rifiniture: da fare.
 
 ## M2 — PR 1 (prerequisiti e Timeline)
@@ -24,6 +24,21 @@ Aggiornato: 2026-11-30 (sessione 4, M2 Viste)
 ### Verifiche fatte e non fatte (PR 1)
 - Fatte: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `next build`. Timeline provata a mano nel browser con i dati DEMO caricati da un'anteprima locale senza backend (non committata): drag, resize, pianificazione da "Non pianificate", rollback con toast su errore, zoom, compressione gruppi, frecce.
 - **Non fatte** (progetto Supabase irraggiungibile, vedi Escalation): `pnpm db:seed:demo` sul DB reale, E2E con sessione vera, prova in produzione, prova su telefono.
+
+## M2 — PR 2 (Kanban e Calendario)
+- **Kanban** (`src/features/board/`): colonne = stati in ordine `position` (pallino colore, nome, conteggio, comprimibili); raggruppamento alternativo per assegnatario, epic, etichetta, priorità, rischio (`?by=`). Spostare una card fra colonne cambia il campo del raggruppamento; per assegnatari ed etichette aggiunge il valore della colonna di arrivo e toglie quello di partenza (logica pura in `grouping.ts`, 22 test). Riordino nella colonna con `rank` (`reorderIssue`), posizione di rilascio rispettata anche fra colonne. Swimlane per epic (`?lanes=1`, comprimibili; una card resta nella sua lane). Card: chiave, tipo, priorità, titolo, etichette come puntini con nome al passaggio, scadenza (rossa se scaduta e non completata), avatar, barra di avanzamento, badge "Bloccata". "+" in fondo a ogni colonna crea un'issue con il valore della colonna (e l'epic della lane). Colonne oltre le 100 card virtualizzate.
+  - Clic o `Invio` aprono il pannello; il drag no. Tastiera: `Alt+←/→` sposta la card nella colonna accanto (il focus la segue, annuncio per screen reader), `Spazio` prende/rilascia per il drag da tastiera di dnd-kit. Annunci e istruzioni dnd-kit in italiano.
+  - Aggiornamento ottimistico sincrono (`useMoveCard`): la card non torna indietro nemmeno per un frame; rollback + toast se il salvataggio fallisce.
+  - Mobile: una colonna alla volta con swipe (scroll-snap) e tab delle colonne in alto; drag con pressione prolungata.
+- **Calendario** (`src/features/calendar/`): mese e settimana (`?cal=week`), lunedì primo giorno, nomi in italiano, "oggi" evidenziato, issue sul giorno di `due_date` come chip (chiave, titolo, avatar, bordo colorato per rischio; le completate attenuate), "+N altre" con elenco, drag su un altro giorno per cambiare la scadenza, clic sul giorno vuoto (o sul "+") per creare un'issue con quella scadenza, navigazione precedente/successivo/Oggi e selettori mese/anno. Tastiera sul chip: `Invio` apre, `Alt+←/→` sposta di un giorno, `Alt+↑/↓` di una settimana. Il mese mostrato non fa parte della vista salvata (si apre sempre su oggi). Mobile: solo settimana, a lista.
+- Entrambe usano la barra filtri condivisa e le viste salvate (`kind` `board` / `calendar`; raggruppamento, swimlane e modalità stanno in `config.query`).
+- Tutti i tab del progetto sono abilitati (`?v=board|timeline|calendar`).
+- E2E locali: `e2e/app/board.spec.ts` (To Do → In Progress con il mouse, `Alt+→`, stato e Attività nel pannello; raggruppamento per priorità), `e2e/app/calendar.spec.ts` (crea dal giorno, trascina, verifica la scadenza).
+- Test a fine PR 2: 237 Vitest.
+
+### Verifiche fatte e non fatte (PR 2)
+- Fatte: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `next build`. Prova manuale nell'anteprima locale con i dati DEMO: drag fra colonne con posizione di rilascio, `Alt+→` con focus e annuncio, swimlane + raggruppamento per assegnatario (card ripetuta per ogni assegnatario), calendario (navigazione, drag, creazione dal giorno, tastiera).
+- **Non fatte**: E2E con sessione vera, prova su telefono (layout mobile di Kanban e Calendario non visto su schermo reale), prova in produzione.
 
 ## M1 — PR 1 (correzioni M0 e fondamenta dati)
 - Migrazioni `drizzle/0002_schema_m1.sql` (generata: colonne `search_vector` tsvector generate + GIN su `issues` e `comments`, FK `issues.status_id` da RESTRICT a NO ACTION per permettere il delete a cascata di un progetto) e `drizzle/0003_m1_rls_and_functions.sql` (manuale).

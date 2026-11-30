@@ -5,7 +5,8 @@
  * next to the filters, so links and saved views open the right one.
  */
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { BoardView } from "@/features/board/components/board-view";
+import { CalendarView } from "@/features/calendar/components/calendar-view";
 import { IssueTable } from "@/features/issues/components/issue-table";
 import { TimelineView } from "@/features/timeline/components/timeline-view";
 import { useViewState, type ViewKind } from "@/features/views/use-view-state";
@@ -19,42 +20,28 @@ export function ProjectViews({
 }: {
   projectId: string;
   projectKey: string;
-  /** URL of the page hosting the view (its query string holds the view state). */
+  /** URL of the page hosting the views (its query string holds the view state). */
   basePath?: string;
 }) {
   const state = useViewState(projectId, basePath);
   const props = { projectId, projectKey, basePath };
-  const enabled = PROJECT_VIEWS.filter((v) => v.enabled).map((v) => v.key);
-  const kind: ViewKind = enabled.includes(state.kind) ? state.kind : "table";
 
   return (
     <div className="flex flex-col gap-3">
-      <Tabs value={kind} onValueChange={(v) => state.setKind(v as ViewKind)}>
+      <Tabs value={state.kind} onValueChange={(v) => state.setKind(v as ViewKind)}>
         <TabsList aria-label={it.project.viewsLabel}>
-          {PROJECT_VIEWS.map((view) =>
-            view.enabled ? (
-              <TabsTrigger key={view.key} value={view.key}>
-                {it.project.views[view.key]}
-              </TabsTrigger>
-            ) : (
-              <Tooltip key={view.key}>
-                <TooltipTrigger asChild>
-                  {/* Wrapper keeps the tooltip working: disabled buttons emit no pointer events. */}
-                  <span tabIndex={0}>
-                    <TabsTrigger value={view.key} disabled>
-                      {it.project.views[view.key]}
-                    </TabsTrigger>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>{it.project.viewComingSoon}</TooltipContent>
-              </Tooltip>
-            ),
-          )}
+          {PROJECT_VIEWS.map((view) => (
+            <TabsTrigger key={view} value={view}>
+              {it.project.views[view]}
+            </TabsTrigger>
+          ))}
         </TabsList>
       </Tabs>
-      <div role="tabpanel" aria-label={it.project.views[kind]}>
-        {kind === "table" ? <IssueTable {...props} /> : null}
-        {kind === "timeline" ? <TimelineView {...props} /> : null}
+      <div role="tabpanel" aria-label={it.project.views[state.kind]}>
+        {state.kind === "table" ? <IssueTable {...props} /> : null}
+        {state.kind === "board" ? <BoardView {...props} /> : null}
+        {state.kind === "timeline" ? <TimelineView {...props} /> : null}
+        {state.kind === "calendar" ? <CalendarView {...props} /> : null}
       </div>
     </div>
   );

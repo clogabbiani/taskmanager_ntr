@@ -10,8 +10,12 @@ import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { Bold, Code, Heading2, Italic, Link2, List, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { it } from "@/i18n/it";
 import { cn } from "@/lib/utils";
+import { normaliseLinkUrl } from "../link";
 
 const PROSE =
   "prose-sm max-w-none text-sm leading-relaxed [&_a]:text-primary [&_a]:underline [&_code]:bg-muted [&_code]:rounded [&_code]:px-1 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_pre]:bg-muted [&_pre]:rounded-md [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground";
@@ -54,18 +58,6 @@ function Toolbar({ editor }: { editor: Editor }) {
       run: () => editor.chain().focus().toggleOrderedList().run(),
     },
     { label: it.issue.toolbar.code, icon: Code, active: "code", run: () => editor.chain().focus().toggleCode().run() },
-    {
-      label: it.issue.toolbar.link,
-      icon: Link2,
-      active: "link",
-      run: () => {
-        const previous = editor.getAttributes("link").href as string | undefined;
-        const href = window.prompt(it.issue.toolbar.linkPrompt, previous ?? "https://");
-        if (href === null) return;
-        if (href.trim() === "") editor.chain().focus().extendMarkRange("link").unsetLink().run();
-        else editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
-      },
-    },
   ];
   return (
     <div className="flex flex-wrap gap-0.5 border-b p-1" role="toolbar" aria-label={it.issue.fields.description}>
@@ -84,7 +76,141 @@ function Toolbar({ editor }: { editor: Editor }) {
           <Icon />
         </Button>
       ))}
+      <LinkPopover editor={editor} />
     </div>
+  );
+}
+
+/** Link editor: address and text in a popover (replaces the old browser prompt). */
+function LinkPopover({ editor }: { editor: Editor }) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const [text, setText] = useState("");
+  const [initialText, setInitialText] = useState("");
+  const [range, setRange] = useState({ from: 0, to: 0 });
+  const [invalid, setInvalid] = useState(false);
+  const isLink = editor.isActive("link");
+
+  const onOpenChange = (next: boolean) => {
+    if (next) {
+      // With the cursor inside a link, edit the whole link.
+      editor.chain().extendMarkRange("link").run();
+      const selection = editor.state.selection;
+      const raw = editor.state.doc.textBetween(selection.from, selection.to, " ");
+      // A double click selects the word with the space after it: the link covers the word only.
+      const selected = raw.trim();
+      const from = selection.from + (raw.length - raw.trimStart().length);
+      const to = selection.to - (raw.length - raw.trimEnd().length);
+      setRange(selected ? { from, to } : { from: selection.from, to: selection.from });
+      setUrl((editor.getAttributes("link").href as string | undefined) ?? "");
+      setText(selected);
+      setInitialText(selected);
+      setInvalid(false);
+    }
+    setOpen(next);
+  };
+
+  const apply = () => {
+    const href = normaliseLinkUrl(url);
+    if (!href) return setInvalid(true);
+    const label = text.trim() || href;
+    if (range.from !== range.to && label === initialText) {
+      // Same text: only set the mark, keeping bold or italic inside the selection.
+      editor.chain().focus().setTextSelection(range).setLink({ href }).run();
+    } else {
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(range, { type: "text", text: label, marks: [{ type: "link", attrs: { href } }] })
+        .run();
+    }
+    setOpen(false);
+  };
+
+  const remove = () => {
+    editor.chain().focus().setTextSelection(range).unsetLink().run();
+    setOpen(false);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant={isLink ? "secondary" : "ghost"}
+          aria-label={it.issue.toolbar.link}
+          aria-pressed={isLink}
+          title={it.issue.toolbar.link}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <Link2 />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-80"
+        // Escape closes the popover only: it must not cancel the whole edit.
+        onEscapeKeyDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+          editor.commands.focus();
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            apply();
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="link-url">{it.issue.toolbar.linkUrl}</Label>
+            <Input
+              id="link-url"
+              type="text"
+              inputMode="url"
+              autoFocus
+              value={url}
+              placeholder={it.issue.toolbar.linkUrlPlaceholder}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? "link-url-error" : undefined}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setInvalid(false);
+              }}
+            />
+            {invalid ? (
+              <p id="link-url-error" className="text-destructive text-xs">
+                {it.issue.toolbar.linkInvalid}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="link-text">{it.issue.toolbar.linkText}</Label>
+            <Input
+              id="link-text"
+              value={text}
+              placeholder={it.issue.toolbar.linkTextPlaceholder}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            {isLink ? (
+              <Button type="button" variant="ghost" size="sm" onClick={remove}>
+                {it.issue.toolbar.linkRemove}
+              </Button>
+            ) : null}
+            <Button type="submit" size="sm">
+              {it.issue.toolbar.linkApply}
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -168,6 +294,8 @@ function Editing({
     <div
       className="focus-within:ring-ring/50 rounded-md border focus-within:ring-3"
       onKeyDown={(e) => {
+        // Keys typed in a popover (portalled outside this element) are not for the editor.
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if (e.key === "Escape") onCancel();
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
       }}

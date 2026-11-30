@@ -49,7 +49,11 @@ export function useProjectData(projectId: string, projectKey: string, filters: F
     [issues, filters, member.id, projectKey, byId],
   );
 
-  return { issues, filtered, byId, statuses, statusById, members, memberById, labels, labelById, epics, isLoading };
+  // One stable object while nothing changes: memoised cards and chips depend on it.
+  return useMemo(
+    () => ({ issues, filtered, byId, statuses, statusById, members, memberById, labels, labelById, epics, isLoading }),
+    [issues, filtered, byId, statuses, statusById, members, memberById, labels, labelById, epics, isLoading],
+  );
 }
 
 export type ProjectData = ReturnType<typeof useProjectData>;

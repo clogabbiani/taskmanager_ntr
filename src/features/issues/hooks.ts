@@ -3,11 +3,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useApp } from "@/components/app-shell/app-context";
+import { t } from "@/i18n/format";
 import { it } from "@/i18n/it";
 import type { ActionResult, ErrorCode } from "@/lib/action";
 import { useSupabase } from "@/lib/supabase/use-supabase";
-import { updateIssue } from "./actions";
-import type { IssuePatch, IssueRow } from "./model";
+import { createIssue, updateIssue } from "./actions";
+import type { CreateIssueInput, IssuePatch, IssueRow } from "./model";
 import {
   fetchCollaboratorNames,
   fetchIssueByKey,
@@ -45,14 +46,17 @@ export function invalidateIssues(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ["search"] });
 }
 
-function applyPatch(row: IssueRow, patch: IssuePatch): IssueRow {
+/** Fields an optimistic update may touch: the editable ones plus the rank. */
+export type CachePatch = IssuePatch & { rank?: string | null };
+
+function applyPatch(row: IssueRow, patch: CachePatch): IssueRow {
   const next = { ...row, ...patch } as IssueRow;
   if (patch.progress !== undefined && row.type !== "epic") next.computed_progress = patch.progress;
   return next;
 }
 
 /** Applies a patch to every cached copy of an issue; returns a rollback. */
-function patchCaches(qc: QueryClient, id: string, patch: IssuePatch) {
+export function patchCaches(qc: QueryClient, id: string, patch: CachePatch) {
   const snapshots: [readonly unknown[], unknown][] = [];
   for (const [key, data] of qc.getQueriesData<unknown>({ queryKey: ["issues"] })) {
     if (!Array.isArray(data)) continue;
@@ -84,6 +88,46 @@ export function useUpdateIssue() {
       context?.rollback();
       toastError(error);
     },
+    onSettled: () => invalidateIssues(qc),
+  });
+}
+
+/**
+ * Like useUpdateIssue, but the cache is patched synchronously, before the
+ * mutation starts: for drag & drop, where the element must not snap back to
+ * its old place for a frame. Returns a function, not a mutation.
+ */
+export function useUpdateIssueNow() {
+  const qc = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (v: { id: string; patch: IssuePatch; rollback: () => void }) => unwrap(updateIssue(v.id, v.patch)),
+    onError: (error, v) => {
+      v.rollback();
+      toastError(error);
+    },
+    onSettled: () => invalidateIssues(qc),
+  });
+  return (id: string, patch: IssuePatch) => {
+    void qc.cancelQueries({ queryKey: ["issues"] });
+    void qc.cancelQueries({ queryKey: ["issue"] });
+    mutation.mutate({ id, patch, rollback: patchCaches(qc, id, patch) });
+  };
+}
+
+/**
+ * Creates an issue and then sets extra fields on it (a due date from the
+ * calendar, the column value from the board). Resolves with the new key.
+ */
+export function useCreateIssueWith() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ input, patch }: { input: CreateIssueInput; patch?: IssuePatch }) => {
+      const created = await unwrap(createIssue(input));
+      if (patch && Object.keys(patch).length > 0) await unwrap(updateIssue(created.id, patch));
+      return created;
+    },
+    onSuccess: ({ key }) => toast.success(t(it.quickCreate.created, { key })),
+    onError: toastError,
     onSettled: () => invalidateIssues(qc),
   });
 }

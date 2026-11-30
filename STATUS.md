@@ -1,14 +1,29 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-11-01 (sessione 3, M1 Issue core)
+Aggiornato: 2026-11-30 (sessione 4, M2 Viste)
 
 ## Stato
-- **M0 chiusa** e verificata in produzione (login Google con allow-list).
-- Fase 1, milestone corrente: **M1 Issue core**, in tre PR (vedi `docs/PROMPT_M1.md`):
-  - PR 1 `feat/m1-issues-core` — correzioni M0 e fondamenta dati: **pronta**.
-  - PR 2 `feat/m1-issue-detail` (figlia della PR 1) — issue: creazione, dettaglio, campi: **pronta**.
-  - PR 3 `feat/m1-table-settings` (figlia della PR 2) — vista Tabella, viste salvate, Impostazioni: **pronta**.
-- **Codice M1 completo.** DoD da verificare a mano da Claudio (checklist sotto).
+- **M0 e M1 chiuse**, mergiate e verificate a mano in produzione (DoD M1 superata sul progetto di prova `TST`).
+- Fase 1, milestone corrente: **M2 Viste**, in tre PR (vedi `docs/PROMPT_M2.md`):
+  - PR 1 `feat/m2-timeline` — parser Jira + seed DEMO, Timeline/Gantt: **codice pronto**, verifiche sul DB reale bloccate (vedi Escalation).
+  - PR 2 `feat/m2-board-calendar` (figlia della PR 1) — Kanban e Calendario: da fare.
+  - PR 3 `feat/m2-mytasks-realtime` (figlia della PR 2) — I miei task, Realtime, Playwright in CI, rifiniture: da fare.
+
+## M2 — PR 1 (prerequisiti e Timeline)
+- **Parser Jira** `src/features/import/jira-parser.ts` (puro, 26 test): mapping di CLAUDE.md §7 campo per campo (descrizione a segmenti, rischio da label con precedenza sulla descrizione, `In linea`/`Obiettivo` come etichette, `start_date` solo se `created` è alle 00:00:00 locali, alias e normalizzazione dei collaboratori esterni, rank per ordine di `created`). M4 lo riusa così com'è.
+- **`pnpm db:seed:demo`** (`scripts/seed-demo.ts`, `scripts/lib/import-apply.ts`): progetto `DEMO` con le 77 issue dell'export NBI; idempotente (upsert su progetto+numero), `--reset`, `--size N` (issue generate, deterministiche), `--dry-run`. Scrive solo `DEMO`. Provato su PGlite con le migrazioni vere (`tests/db/seed-demo.test.ts`: 77 issue, NBI-41 campo per campo, idempotenza, 500 issue, reset). Report del dry-run: 12 epic + 65 task, 61 con inizio, 64 con scadenza, 61 con giorni pianificati, 48 con rischio, nessuna descrizione residua.
+- **ADR-005**: Timeline costruita in casa in SVG + React (le librerie valutate non coprono "Non pianificate" e linea "oggi" senza edizione commerciale, o non virtualizzano).
+- **Vista Timeline** (`src/features/timeline/`): epic come gruppi espandibili (barra di riepilogo sui task, oppure barra propria se l'epic ha date), barra `start_date→due_date` con riempimento = avanzamento e colore = rischio, drag per spostare e resize dai bordi (pointer events, snap al giorno, anteprima con le date), salvataggio con `useUpdateIssue` (ottimistico, rollback + toast), zoom giorno/settimana/mese/trimestre (`+`/`-`), linea "oggi" e pulsante Oggi, weekend ombreggiati, **frecce `blocks`**, sezione "Non pianificate" con maniglia da trascinare sulla timeline (inizio = giorno di rilascio, fine = inizio + giorni pianificati o +5; Invio = da oggi). Virtualizzazione verticale e tacche solo nell'intervallo visibile.
+  - Tastiera sulla barra: `←/→` sposta di un giorno, `Maiusc+←/→` cambia la scadenza, `Alt+←/→` l'inizio, `Invio` apre il dettaglio.
+  - Mobile (< 768px): sola lettura, zoom fisso a settimana, scroll orizzontale, colonna titoli stretta.
+- **Stato vista nell'URL** (`use-view-state.ts`): `v=` (tab attivo), `zoom`, `collapsed`; le viste salvate hanno il loro `kind` e memorizzano anche zoom e gruppi compressi (dentro `config.query`). Gli aggiornamenti usano `history.replaceState`, senza giro sul server. La sidebar elenca le viste salvate di ogni tipo.
+- Badge "Bloccata" (lucchetto) nelle righe, dai link del progetto (`fetchProjectLinks`).
+- E2E locale `e2e/app/timeline.spec.ts`: pianifica, trascina, ridimensiona, verifica le date nel pannello; zoom da tastiera.
+- Test a fine PR 1: 206 Vitest.
+
+### Verifiche fatte e non fatte (PR 1)
+- Fatte: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `next build`. Timeline provata a mano nel browser con i dati DEMO caricati da un'anteprima locale senza backend (non committata): drag, resize, pianificazione da "Non pianificate", rollback con toast su errore, zoom, compressione gruppi, frecce.
+- **Non fatte** (progetto Supabase irraggiungibile, vedi Escalation): `pnpm db:seed:demo` sul DB reale, E2E con sessione vera, prova in produzione, prova su telefono.
 
 ## M1 — PR 1 (correzioni M0 e fondamenta dati)
 - Migrazioni `drizzle/0002_schema_m1.sql` (generata: colonne `search_vector` tsvector generate + GIN su `issues` e `comments`, FK `issues.status_id` da RESTRICT a NO ACTION per permettere il delete a cascata di un progetto) e `drizzle/0003_m1_rls_and_functions.sql` (manuale).
@@ -66,19 +81,7 @@ Prerequisiti: `pnpm db:migrate` sul DB reale (migrazioni `0002`, `0003`), merge 
 
 ### 10 issue del vecchio Jira da ricreare (da `migration/jira_export_nbi.json`)
 Le chiavi in TASKME saranno nuove (l'import M4 conserverà le chiavi Jira). Inizio = data di creazione Jira (era 00:00, quindi data pianificata, §7). Gli "Assegnatari originali" non utenti vanno nei collaboratori esterni.
-
-| # | Jira | Tipo / padre | Titolo | Stato | Assegnatari | Collab. esterni | Priorità | Inizio | Scadenza | Giorni | Avanz. | Rischio | Etichette |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | NBI-3 | Epic | Firmware | To Do | Edoardo Salamone | — | Media | — | — | — | calcolato | Nessuno | — |
-| 2 | NBI-26 | Task / Firmware | Compressione dati pre trasmissione | To Do | Nicola Ferrante, Edoardo Salamone | — | Media | 01/01/2026 | 02/03/2026 | 60 | 90% | Basso | — |
-| 3 | NBI-40 | Task / Firmware | Preprocessing dati post conversione | To Do | Claudio Gabbiani | Guillaume | Media | 01/01/2026 | 24/06/2026 | 30 | 80% | Nessuno | Obiettivo |
-| 4 | NBI-28 | Task / Firmware | Passaggio a ESP-IDF e versioning GitHub | Done | Nicola Ferrante | — | Media | 24/02/2026 | 06/03/2026 | 10 | 75% | Nessuno | In linea |
-| 5 | NBI-27 | Task / Firmware | Batching dei dati (doppia trasmissione) | In Progress | Nicola Ferrante, Edoardo Salamone | — | Media | 02/03/2026 | 02/03/2026 | 60 | 10% | Basso | — |
-| 6 | NBI-8 | Epic | App | In Progress | Claudio Gabbiani | — | Media | — | — | — | calcolato | Nessuno | — |
-| 7 | NBI-49 | Task / App | UI sulla doppia connession Bluetooth | Done | Claudio Gabbiani | Indiani dev | Media | 24/02/2026 | 24/06/2026 | 30 | 10% | Alto | — |
-| 8 | NBI-51 | Task / App | Collegamento app con NAS via HTTPS quickconnect | In Progress | Claudio Gabbiani | Indiani dev | Media | 26/03/2026 | 24/06/2026 | 20 | 0% | Medio | — |
-| 9 | NBI-50 | Task / App | UI sullo history degli alarm | In Progress | Claudio Gabbiani | Indiani dev | Media | 26/03/2026 | 24/06/2026 | 30 | 0% | Medio | — |
-| 10 | NBI-53 | Task / App | PULSANTE SILENZIOSO/VIBRAZIONE/VOLUME DELL'APP | To Do | Claudio Gabbiani | Indiani dev | Media | 26/03/2026 | 24/06/2026 | 7 | 0% | Basso | — |
+ 
 
 Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli assegnatari. Priorità assente in Jira → Media (§7).
 
@@ -98,6 +101,8 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 
 ## Bloccato / Escalation
 - Nessuna decisione [VINCOLANTE] modificata in autonomia.
+- **Progetto Supabase irraggiungibile (2026-11-30)**: l'host del progetto configurato in `.env` / `.env.local` non si risolve in DNS e il pooler risponde "tenant/user not found". Probabile pausa del free tier per inattività (ultimo commit 5 novembre): va riattivato dal dashboard Supabase. Finché resta così non si possono eseguire `pnpm db:migrate`, `pnpm db:seed:demo`, gli E2E con sessione reale né le misure di prestazione sul DB vero. Il codice è verificato con test unitari, test DB su PGlite e prova manuale su dati DEMO locali.
+- `migration/user_mapping.json`: l'email di Nicola Ferrante è `n.ferrante@ntrbiorensors.com` (dominio diverso da `ntrbiosensors.com`: refuso?). Non toccata; da confermare.
 - `pnpm db:migrate` contro il DB Supabase reale **non eseguito da Claude Code** (permesso negato dalla modalità automatica). Le migrazioni `0002`/`0003` sono provate su PGlite (test DB); vanno applicate da Claudio con `pnpm db:migrate` prima del merge della PR 1.
 
 ## Da fare a mano (Claudio)

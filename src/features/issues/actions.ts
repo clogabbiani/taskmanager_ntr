@@ -5,9 +5,11 @@
  * on top of RLS and writes activity_log field by field.
  */
 import { z } from "zod";
+import { ATTACHMENTS_BUCKET } from "@/features/attachments/files";
 import { canAdmin, canArchive, canWrite } from "@/features/auth/permissions";
 import { requireMember } from "@/features/auth/session";
 import { dbErrorCode, fail, ok, type ActionResult } from "@/lib/action";
+import { logActivity } from "@/lib/activity-log";
 import { markdownToPlainText } from "@/lib/markdown";
 import { after, between } from "@/lib/rank";
 import { createClient } from "@/lib/supabase/server";
@@ -39,25 +41,6 @@ async function loadSnapshot(supabase: Supabase, id: string) {
     assignee_ids: row.issue_assignees.map((a) => a.user_id),
     label_ids: row.issue_labels.map((l) => l.label_id),
   };
-}
-
-async function logActivity(
-  supabase: Supabase,
-  issueId: string,
-  actorId: string,
-  rows: { action: string; field?: string | null; old_value?: unknown; new_value?: unknown }[],
-) {
-  if (rows.length === 0) return;
-  await supabase.from("activity_log").insert(
-    rows.map((r) => ({
-      issue_id: issueId,
-      actor_id: actorId,
-      action: r.action,
-      field: r.field ?? null,
-      old_value: r.old_value ?? null,
-      new_value: r.new_value ?? null,
-    })),
-  );
 }
 
 const idSchema = z.uuid();
@@ -272,6 +255,20 @@ export async function deleteIssue(id: string, confirmKey: string): Promise<Actio
 
   // Subtasks cannot exist without their task: delete them with it. Tasks of a
   // deleted epic stay, without parent (FK ON DELETE SET NULL).
+  const doomed = [id];
+  if (data.type === "task") {
+    const { data: subtasks } = await supabase.from("issues").select("id").eq("parent_id", id).eq("type", "subtask");
+    doomed.push(...((subtasks ?? []) as { id: string }[]).map((s) => s.id));
+  }
+
+  // The attachments rows go with the issue (cascade); their files must be removed here (ADR-010).
+  const { data: files } = await supabase.from("attachments").select("storage_path").in("issue_id", doomed);
+  const paths = ((files ?? []) as { storage_path: string }[]).map((f) => f.storage_path);
+  if (paths.length > 0) {
+    const { error } = await supabase.storage.from(ATTACHMENTS_BUCKET).remove(paths);
+    if (error) return fail("generic");
+  }
+
   if (data.type === "task") {
     const { error } = await supabase.from("issues").delete().eq("parent_id", id).eq("type", "subtask");
     if (error) return fail(dbErrorCode(error));

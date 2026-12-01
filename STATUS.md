@@ -1,14 +1,30 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-12-01 (fix CI E2E dopo M2)
+Aggiornato: 2026-12-01 (sessione 5, M3 Collaborazione — PR 1)
 
 ## Stato
-- **M0 e M1 chiuse**, mergiate e verificate a mano in produzione (DoD M1 superata sul progetto di prova `TST`).
-- Fase 1, milestone corrente: **M2 Viste**, in tre PR (vedi `docs/PROMPT_M2.md`):
-  - PR 1 `feat/m2-timeline` — parser Jira + seed DEMO, Timeline/Gantt: **codice pronto**, verifiche sul DB reale bloccate (vedi Escalation).
-  - PR 2 `feat/m2-board-calendar` (figlia della PR 1) — Kanban e Calendario: **codice pronto**, stesse verifiche bloccate.
-  - PR 3 `feat/m2-mytasks-realtime` (figlia della PR 2) — I miei task, Realtime, Playwright in CI, rifiniture: **codice pronto**, stesse verifiche bloccate; job CI `e2e` mai eseguito.
-- **Codice M2 completo.** La DoD va verificata a mano da Claudio (checklist sotto) dopo aver riattivato il progetto Supabase.
+- **M0, M1 e M2 chiuse**, mergiate e verificate a mano in produzione (M2 sul progetto DEMO).
+- Fase 1, milestone corrente: **M3 Collaborazione**, in tre PR (vedi `docs/PROMPT_M3.md`):
+  - PR 1 `feat/m3-comments-attachments` → `main` — commenti con menzioni, allegati, attività, Realtime sui commenti: **pronta**, migrazione `0005` già applicata al DB reale.
+  - PR 2 `feat/m3-notifications` (figlia della PR 1) — follower, notifiche in-app, campanella, preferenze: da fare.
+  - PR 3 `feat/m3-email-cron` (figlia della PR 2) — email Resend, cron, export, guida operativa: da fare.
+
+## M3 — PR 1 (commenti e allegati)
+- **Commenti** (`src/features/comments/`): lista cronologica sotto la descrizione (più vecchi in alto, si apre sull'ultimo), avatar, nome, data relativa con tooltip assoluta, "modificato". Editor Tiptap come la descrizione più le menzioni; `Ctrl/Cmd+Invio` invia. Modifica ed eliminazione (soft, `archived_at`) dei propri commenti; admin e owner di tutti.
+- **Menzioni**: `@` apre l'elenco di chi può leggere il progetto (tutti i membri, o solo i membri del progetto se è privato), ricerca per nome o email, frecce/Invio/Esc. In Markdown `@[Nome Cognome](user:<uuid>)`, mostrate come chip. Attive anche nella descrizione dell'issue.
+- **Allegati** (`src/features/attachments/`, ADR-010): bucket privato `attachments` creato dalla migrazione, policy su `storage.objects` che seguono l'issue scritta nel percorso `workspace/<ws>/issue/<issue>/<uuid>-<nome>`. Upload in tre passi (signed upload URL dal server → file inviato dal browser a Storage → conferma che scrive la riga); limite 25 MB su bucket, tabella e action; nessuna service role key. Drop sull'intero pannello e sull'editor dei commenti (i file dell'editor restano legati al commento); immagine incollata → upload e link nel testo. Lista con icona o miniatura, nome, dimensione, autore, data; anteprima di immagini (lightbox) e PDF (iframe, signed URL a 1 ora); download; eliminazione di autore o admin che rimuove anche l'oggetto.
+- **Mobile**: pulsanti "Allega file" e "Scatta foto" (`<input capture>`, solo sotto 768 px), lista commenti e anteprima a tutta larghezza.
+- **Attività**: "ha commentato", "ha allegato report.pdf", "ha eliminato un commento", "ha eliminato l'allegato …".
+- **Realtime**: `comments` e `attachments` nella publication; un canale per issue aperta (`use-issue-realtime.ts`) filtrato lato server su `issue_id`. Scelta diversa dalla lettera del prompt ("canale per progetto"): quelle tabelle non hanno una colonna di progetto, il canale di progetto riceverebbe i commenti di tutto il workspace. Motivata in ADR-010.
+- **Hard delete di un'issue**: ora rimuove da Storage i file suoi e delle sottoattività.
+- Indirizzo stabile degli allegati: `/api/attachments/<id>` (redirect a una signed URL dopo il controllo RLS).
+- Migrazione `0005_m3_comments_attachments.sql`: idempotente; la parte Storage è saltata dove lo schema `storage` non esiste.
+
+### Verifiche fatte e non fatte (PR 1)
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (316 Vitest: menzioni, nomi file, limite, percorsi, attività; RLS di commenti e allegati e policy Storage su PGlite), `next build` senza avvisi, `drizzle-kit generate` senza differenze.
+- **`pnpm db:migrate` eseguito sul DB reale**: bucket `attachments` (privato, 25 MB), tre policy su `storage.objects`, `comments` e `attachments` nella publication Realtime, controllati con una query.
+- Stack Supabase locale con Storage (Docker): 16 E2E su 16, di cui 4 nuovi (`comments.spec.ts`, `attachments.spec.ts`). A mano, nello stesso stack: commento arrivato a una seconda sessione in circa 0,3 s, immagine incollata con link stabile, layout a 390 px senza scroll orizzontale.
+- **Non verificate**: anteprima PDF in un browser vero (Chromium headless non ha il visualizzatore PDF: la risposta di Storage è `application/pdf` senza `X-Frame-Options`, quindi dovrebbe aprirsi); upload dalla fotocamera di un telefono; file vicino a 25 MB; il job `e2e` su GitHub Actions con Storage attivo (parte più lento: scarica un'immagine in più).
 
 ## Fix CI E2E (2026-12-01, branch `fix/ci-e2e`)
 - Il primo run del job `e2e` era fallito per timeout. Causa: **bug dell'app**, non della CI. In Tabella i default `data = []` delle query cambiavano identità a ogni render durante il caricamento e TanStack Table entrava in un ciclo di render; premendo `C` in quel momento la scheda si bloccava. Corretto con `EMPTY` (`src/lib/empty.ts`) in tutte le query e `autoResetAll: false`. Dettagli nella revisione di ADR-007.
@@ -167,10 +183,8 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - (nulla)
 
 ## Bloccato / Escalation
-- Nessuna decisione [VINCOLANTE] modificata in autonomia.
-- **Progetto Supabase irraggiungibile (2026-11-30)**: l'host del progetto configurato in `.env` / `.env.local` non si risolve in DNS e il pooler risponde "tenant/user not found". Probabile pausa del free tier per inattività (ultimo commit 5 novembre): va riattivato dal dashboard Supabase. Finché resta così non si possono eseguire `pnpm db:migrate`, `pnpm db:seed:demo`, gli E2E con sessione reale né le misure di prestazione sul DB vero. Il codice è verificato con test unitari, test DB su PGlite e prova manuale su dati DEMO locali.
-- `migration/user_mapping.json`: l'email di Nicola Ferrante è `n.ferrante@ntrbiorensors.com` (dominio diverso da `ntrbiosensors.com`: refuso?). Non toccata; da confermare.
-- `pnpm db:migrate` contro il DB Supabase reale **non eseguito da Claude Code** (permesso negato dalla modalità automatica). Le migrazioni `0002`/`0003` sono provate su PGlite (test DB); vanno applicate da Claudio con `pnpm db:migrate` prima del merge della PR 1.
+- Nessuna decisione [VINCOLANTE] modificata in autonomia. Nessun blocco aperto.
+- Il progetto Supabase (free tier) va in pausa dopo 7 giorni senza traffico: è successo a novembre. Il cron giornaliero della PR 3 di M3 lo terrà sveglio; fino ad allora, se `DATABASE_URL` non risponde, va riattivato dal dashboard.
 
 ## Da fare a mano (Claudio)
 - Passi A–G di `docs/SETUP_SUPABASE_VERCEL.md`: progetto Supabase, client OAuth Google, provider Google, `pnpm db:migrate` + `pnpm db:seed`, Vercel, redirect URL, verifica DoD.
@@ -200,6 +214,8 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 ## Idee (Fase 2+, non implementare)
 - Filtri della tabella lato server (PostgREST) se un progetto supera qualche migliaio di issue (ADR-003).
 - Ribilanciamento dei rank con uno script se le chiavi diventassero lunghe (ADR-002).
+- Allegati: pulizia periodica degli oggetti caricati ma mai confermati (upload interrotto a metà, ADR-010).
+- Commenti: anteprima delle immagini direttamente nel testo (oggi sono link e chip).
 - Timeline: auto-scroll orizzontale mentre si trascina una barra vicino al bordo (oggi l'intervallo ha un margine e si ricalcola dopo il salvataggio).
 - Kanban: spostare una card fra swimlane per cambiarne l'epic.
 - "I miei task": canale Realtime dedicato (oggi si aggiorna al focus della finestra e dopo ogni modifica).
@@ -207,5 +223,5 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - Eliminazione di una vista salvata con dialog shadcn invece di `window.confirm` (resto di M1).
 
 ## Prossimo passo
-- Claudio: riattivare il progetto Supabase; aprire le tre PR (`feat/m2-timeline` → `main`, `feat/m2-board-calendar` → `feat/m2-timeline`, `feat/m2-mytasks-realtime` → `feat/m2-board-calendar`, oppure tutte verso `main` mergiando in ordine); guardare il primo run del job `e2e`; `pnpm db:migrate` + `pnpm db:seed:demo`; merge; checklist DoD M2 e le 8 verifiche.
-- Poi M3: commenti Tiptap + menzioni, allegati, activity log, notifiche in-app ed email.
+- Claudio: aprire la PR 1 (`feat/m3-comments-attachments` → `main`), guardare il job `e2e`, provare in produzione dopo il merge: una menzione in un commento, un PDF con anteprima, un file trascinato sul pannello.
+- Poi PR 2 (follower, notifiche in-app, campanella, preferenze) e PR 3 (email Resend, cron, export, `docs/SETUP_M3.md`).

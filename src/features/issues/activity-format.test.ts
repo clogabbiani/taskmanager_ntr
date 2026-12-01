@@ -25,6 +25,20 @@ describe("describeActivity", () => {
   it.each([
     [row({ action: "created" }), "Claudio ha creato l'issue"],
     [row({ action: "archived" }), "Claudio ha archiviato l'issue"],
+    [row({ action: "commented", new_value: { comment_id: "c1" } }), "Claudio ha commentato"],
+    [
+      row({ action: "attached", actor_id: "u3", new_value: { attachment_id: "f1", file_name: "report.pdf" } }),
+      "Edoardo Salamone ha allegato report.pdf",
+    ],
+    [row({ action: "attached", new_value: null }), "Claudio ha allegato un file"],
+    [
+      row({ action: "archived", field: "comment", old_value: { comment_id: "c1" } }),
+      "Claudio ha eliminato un commento",
+    ],
+    [
+      row({ action: "archived", field: "attachment", old_value: { file_name: "foto.png" } }),
+      "Claudio ha eliminato l'allegato foto.png",
+    ],
     [row({ field: "status", old_value: "s1", new_value: "s2" }), "Claudio ha cambiato Stato da To Do a In Progress"],
     [
       row({ field: "priority", old_value: "medium", new_value: "high" }),

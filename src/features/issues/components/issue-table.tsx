@@ -44,6 +44,7 @@ import { ISSUE_PRIORITIES, ISSUE_RISKS, ISSUE_TYPES, type IssueRow, type StatusR
 import { fetchProjectIssues, queryKeys } from "../queries";
 import { IssueTypeIcon, LabelChip, PriorityIcon, ProgressBar, RiskDot, StatusBadge, StatusDot } from "./bits";
 import { AssigneePicker, DateField, LazySelect, NumberField, PrioritySelect, StatusSelect } from "./fields";
+import { EMPTY } from "@/lib/empty";
 
 const ROW_HEIGHT = 41;
 
@@ -120,13 +121,13 @@ export function IssueTable({
   const state = useViewState(projectId, basePath);
   const canEdit = canWrite(member.role);
 
-  const { data: issues = [], isLoading } = useQuery({
+  const { data: issues = EMPTY, isLoading } = useQuery({
     queryKey: queryKeys.projectIssues(projectId, state.filters.archived),
     queryFn: () => fetchProjectIssues(supabase, projectId, { archived: state.filters.archived }),
   });
-  const { data: statuses = [] } = useStatuses(projectId);
-  const { data: members = [] } = useMembers();
-  const { data: labels = [] } = useLabels();
+  const { data: statuses = EMPTY } = useStatuses(projectId);
+  const { data: members = EMPTY } = useMembers();
+  const { data: labels = EMPTY } = useLabels();
   const update = useUpdateIssue();
 
   const byId = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
@@ -395,6 +396,8 @@ export function IssueTable({
         Object.entries(DEFAULT_SIZE).map(([id, size]) => [id, state.columns.sizes[id as ColumnId] ?? size]),
       ),
     },
+    // No pagination or expansion here: nothing to reset, and no state change queued while rendering.
+    autoResetAll: false,
     enableMultiSort: true,
     enableSortingRemoval: true,
     columnResizeMode: "onChange",
@@ -689,8 +692,8 @@ function flatten(
 }
 
 function BulkBar({ ids, statuses, onDone }: { ids: string[]; statuses: StatusRow[]; onDone: () => void }) {
-  const { data: members = [] } = useMembers();
-  const { data: labels = [] } = useLabels();
+  const { data: members = EMPTY } = useMembers();
+  const { data: labels = EMPTY } = useLabels();
   const report = ({ updated, failed }: { updated: number; failed: number }) =>
     failed
       ? toast.warning(t(it.table.bulk.partial, { updated, failed }))

@@ -52,6 +52,7 @@ import {
   type Zoom,
 } from "../geometry";
 import { buildRows, spanOf, toggleCollapsed, type TimelineRow } from "../rows";
+import { EMPTY } from "@/lib/empty";
 
 const ROW = 36;
 const BAR = 18;
@@ -115,7 +116,7 @@ export function TimelineView({
   const router = useRouter();
   const state = useViewState(projectId, basePath);
   const data = useProjectData(projectId, projectKey, state.filters);
-  const { data: links = [] } = useProjectLinks(projectId);
+  const { data: links = EMPTY } = useProjectLinks(projectId);
   const update = useUpdateIssue();
   const mobile = useIsMobile();
   const canEdit = canWrite(member.role) && !mobile;

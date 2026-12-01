@@ -12,9 +12,10 @@ import { t } from "@/i18n/format";
 import { it } from "@/i18n/it";
 import { cn } from "@/lib/utils";
 import { useApp } from "./app-context";
+import { EMPTY } from "@/lib/empty";
 
 function ProjectViews({ project, onNavigate }: { project: ProjectSummary; onNavigate?: () => void }) {
-  const { data: views = [] } = useSavedViews();
+  const { data: views = EMPTY } = useSavedViews();
   const params = useSearchParams();
   const mine = views.filter((v) => v.project_id === project.id);
   if (mine.length === 0) return null;

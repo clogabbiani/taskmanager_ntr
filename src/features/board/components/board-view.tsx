@@ -80,6 +80,7 @@ import {
   type Layout,
 } from "../grouping";
 import { useMoveCard } from "../use-move-card";
+import { EMPTY } from "@/lib/empty";
 
 /** Columns with more cards than this are virtualised. */
 const VIRTUAL_THRESHOLD = 100;
@@ -145,7 +146,7 @@ export function BoardView({
   const router = useRouter();
   const state = useViewState(projectId, basePath);
   const data = useProjectData(projectId, projectKey, state.filters);
-  const { data: links = [] } = useProjectLinks(projectId);
+  const { data: links = EMPTY } = useProjectLinks(projectId);
   const mobile = useIsMobile();
   const canEdit = canWrite(member.role);
   const moveCard = useMoveCard();

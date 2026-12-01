@@ -8,6 +8,7 @@ import { useLabels, useMembers, useStatuses } from "@/features/issues/hooks";
 import { fetchProjectIssues, fetchProjectLinks, queryKeys } from "@/features/issues/queries";
 import { useSupabase } from "@/lib/supabase/use-supabase";
 import { matchesFilters, type Filters } from "./filters";
+import { EMPTY } from "@/lib/empty";
 
 export function useProjectIssues(projectId: string, archived: boolean) {
   const supabase = useSupabase();
@@ -28,10 +29,10 @@ export function useProjectLinks(projectId: string) {
 
 export function useProjectData(projectId: string, projectKey: string, filters: Filters) {
   const { member } = useApp();
-  const { data: issues = [], isLoading } = useProjectIssues(projectId, filters.archived);
-  const { data: statuses = [] } = useStatuses(projectId);
-  const { data: members = [] } = useMembers();
-  const { data: labels = [] } = useLabels();
+  const { data: issues = EMPTY, isLoading } = useProjectIssues(projectId, filters.archived);
+  const { data: statuses = EMPTY } = useStatuses(projectId);
+  const { data: members = EMPTY } = useMembers();
+  const { data: labels = EMPTY } = useLabels();
 
   const byId = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
   const statusById = useMemo(() => new Map(statuses.map((s) => [s.id, s])), [statuses]);

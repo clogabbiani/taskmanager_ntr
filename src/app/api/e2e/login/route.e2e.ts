@@ -28,10 +28,13 @@ export async function GET(request: NextRequest) {
   // Second guard, at run time, in case the file is ever compiled by mistake.
   if (!enabledAtRuntime()) return new NextResponse(null, { status: 404 });
 
-  const email = process.env.E2E_USER_EMAIL;
-  const password = process.env.E2E_USER_PASSWORD;
+  // `?as=2` signs in the second test user (a colleague, for notifications).
+  const second = request.nextUrl.searchParams.get("as") === "2";
+  const email = second ? process.env.E2E_USER2_EMAIL : process.env.E2E_USER_EMAIL;
+  const password = second ? process.env.E2E_USER2_PASSWORD : process.env.E2E_USER_PASSWORD;
   if (!email || !password) {
-    return NextResponse.json({ error: "E2E_USER_EMAIL and E2E_USER_PASSWORD are required" }, { status: 500 });
+    const names = second ? "E2E_USER2_EMAIL and E2E_USER2_PASSWORD" : "E2E_USER_EMAIL and E2E_USER_PASSWORD";
+    return NextResponse.json({ error: `${names} are required` }, { status: 500 });
   }
 
   const supabase = await createClient();

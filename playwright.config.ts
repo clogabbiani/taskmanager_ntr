@@ -10,6 +10,8 @@ const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
  * the `auth` project below when the test-only sign-in is enabled (ADR-007).
  */
 export const AUTH_FILE = "e2e/.auth/user.json";
+/** Session of the second test user (a colleague), saved only when E2E_USER2_EMAIL is set. */
+export const AUTH_FILE_2 = "e2e/.auth/user2.json";
 const hasAuth = existsSync(AUTH_FILE);
 
 /** Test-only sign-in (local or CI Supabase stack): no Google, no saved session needed. */

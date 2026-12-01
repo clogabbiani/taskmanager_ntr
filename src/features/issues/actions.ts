@@ -8,6 +8,8 @@ import { z } from "zod";
 import { ATTACHMENTS_BUCKET } from "@/features/attachments/files";
 import { canAdmin, canArchive, canWrite } from "@/features/auth/permissions";
 import { requireMember } from "@/features/auth/session";
+import { newlyMentioned } from "@/features/comments/mention";
+import { notifyIssueEvent } from "@/features/notifications/events";
 import { dbErrorCode, fail, ok, type ActionResult } from "@/lib/action";
 import { logActivity } from "@/lib/activity-log";
 import { markdownToPlainText } from "@/lib/markdown";
@@ -171,6 +173,20 @@ export async function updateIssue(id: string, patch: IssuePatch): Promise<Action
     member.id,
     changes.map((c) => ({ action: "updated", ...c })),
   );
+
+  // Notifications (ADR-008): the database decides who receives them.
+  if (assignee_ids) {
+    const { added } = setDelta(current.assignee_ids, assignee_ids);
+    await notifyIssueEvent(supabase, { issueId: id, kind: "assigned", recipients: added });
+  }
+  if (eff.status_id !== undefined) await notifyIssueEvent(supabase, { issueId: id, kind: "status_changed" });
+  if (eff.description_md !== undefined) {
+    await notifyIssueEvent(supabase, {
+      issueId: id,
+      kind: "mention",
+      recipients: newlyMentioned(current.description_md, eff.description_md),
+    });
+  }
   return ok({ changed: changes.length });
 }
 

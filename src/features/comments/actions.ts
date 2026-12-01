@@ -7,10 +7,12 @@
 import { z } from "zod";
 import { canWrite } from "@/features/auth/permissions";
 import { requireMember } from "@/features/auth/session";
+import { notifyIssueEvent } from "@/features/notifications/events";
 import { dbErrorCode, fail, ok, type ActionResult } from "@/lib/action";
 import { logActivity } from "@/lib/activity-log";
 import { markdownToPlainText } from "@/lib/markdown";
 import { createClient } from "@/lib/supabase/server";
+import { mentionedUserIds, newlyMentioned } from "./mention";
 import {
   canManageComment,
   COMMENT_COLUMNS,
@@ -41,6 +43,15 @@ export async function createComment(input: CreateCommentInput): Promise<ActionRe
     await supabase.rpc("attach_to_comment", { p_comment_id: comment.id, p_attachment_ids: attachment_ids });
   }
   await logActivity(supabase, issue_id, member.id, [{ action: "commented", new_value: { comment_id: comment.id } }]);
+
+  // Mentions first: who is mentioned gets that notification instead of the one for followers.
+  await notifyIssueEvent(supabase, {
+    issueId: issue_id,
+    kind: "mention",
+    commentId: comment.id,
+    recipients: mentionedUserIds(body_md),
+  });
+  await notifyIssueEvent(supabase, { issueId: issue_id, kind: "comment", commentId: comment.id });
   return ok(comment);
 }
 
@@ -72,6 +83,13 @@ export async function updateComment(input: { id: string; body_md: string }): Pro
     .maybeSingle();
   if (error) return fail(dbErrorCode(error));
   if (!data) return fail("forbidden");
+  // An edit notifies only who was not mentioned before.
+  await notifyIssueEvent(supabase, {
+    issueId: comment.issue_id,
+    kind: "mention",
+    commentId: comment.id,
+    recipients: newlyMentioned(comment.body_md, parsed.data.body_md),
+  });
   return ok(data as CommentRow);
 }
 

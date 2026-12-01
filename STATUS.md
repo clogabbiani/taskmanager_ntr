@@ -1,13 +1,28 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-12-01 (sessione 5, M3 Collaborazione — PR 1)
+Aggiornato: 2026-12-01 (sessione 5, M3 Collaborazione — PR 1 e 2)
 
 ## Stato
 - **M0, M1 e M2 chiuse**, mergiate e verificate a mano in produzione (M2 sul progetto DEMO).
 - Fase 1, milestone corrente: **M3 Collaborazione**, in tre PR (vedi `docs/PROMPT_M3.md`):
   - PR 1 `feat/m3-comments-attachments` → `main` — commenti con menzioni, allegati, attività, Realtime sui commenti: **pronta**, migrazione `0005` già applicata al DB reale.
-  - PR 2 `feat/m3-notifications` (figlia della PR 1) — follower, notifiche in-app, campanella, preferenze: da fare.
+  - PR 2 `feat/m3-notifications` (figlia della PR 1) — follower, notifiche in-app, campanella, preferenze: **pronta**, migrazioni `0006` e `0007` già applicate al DB reale.
   - PR 3 `feat/m3-email-cron` (figlia della PR 2) — email Resend, cron, export, guida operativa: da fare.
+
+## M3 — PR 2 (follower e notifiche in-app)
+- **Chi segue un'issue** (`issue_followers`, ADR-008): righe aggiunte da trigger per creatore, assegnatari e chi commenta; chi viene menzionato inizia a seguire con la notifica. "Segui / Non seguire più" nel menu `…` dell'issue; chi smette resta in tabella con `muted = true` e non viene riaggiunto. Le issue esistenti sono state riempite dalla migrazione (132 righe sul DB reale).
+- **Generazione** (`notify_issue_event`, funzione DB chiamata dalle server action): l'app dice cosa è successo, il DB decide i destinatari. `mention` ai menzionati, `assigned` ai nuovi assegnatari, `comment` e `status_changed` ai follower non silenziati, `due_soon` agli assegnatari (solo dal job della PR 3). Mai all'attore, solo a chi può leggere l'issue, niente doppioni finché la precedente non è letta; chi è menzionato in un commento riceve la menzione e non anche "ha commentato". Import e seed non la chiamano: non notificano nessuno.
+- **Sicurezza**: rimossa la policy `notifications_insert` di M0 (un membro poteva scrivere una notifica a un collega); ora le notifiche nascono solo dalla funzione.
+- **Campanella** in topbar: contatore delle non lette aggiornato via Realtime, popover con le ultime 12 (icona per tipo, "Edoardo ti ha menzionato in DEMO-12", titolo dell'issue, data relativa), clic che apre l'issue e segna come letta, "Segna tutte come lette", "Vedi tutte".
+- **Pagina `/notifications`**: elenco completo a pagine di 30, filtro Tutte / Non lette / Lette.
+- **Preferenze** in Impostazioni → Profilo → Notifiche: tre interruttori (menzioni; assegnazioni e scadenze; attività sulle issue che seguo) e riepilogo giornaliero. Valgono per le email della PR 3; in campanella le notifiche arrivano sempre. Corrispondenza tipi → interruttori in ADR-008 §6.
+- E2E: secondo utente di test ("E2E Collega", `E2E_USER2_EMAIL`), login di test con `?as=2`.
+
+### Verifiche fatte e non fatte (PR 2)
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (345 Vitest; 20 nuovi test DB su destinatari per tipo, esclusione dell'attore, silenziati, progetto privato, de-duplica, RLS), `next build` senza avvisi, `drizzle-kit generate` senza differenze.
+- **`pnpm db:migrate` eseguito sul DB reale** (`0006`, `0007`): tabella e policy presenti, `notifications` nella publication, controllati con una query.
+- Stack Supabase locale: 20 E2E su 20, di cui 3 nuovi (`notifications.spec.ts`): A menziona B, B vede il contatore passare a 1 senza ricaricare, la notifica apre l'issue e il contatore sparisce; segui / non seguire; preferenze salvate. A mano: assegnazione + cambio di stato + commento → tre notifiche distinte al collega; popover e pagina a 390 px senza scroll orizzontale.
+- **Non verificate**: Realtime della campanella in produzione fra due persone vere; il job `e2e` su GitHub Actions.
 
 ## M3 — PR 1 (commenti e allegati)
 - **Commenti** (`src/features/comments/`): lista cronologica sotto la descrizione (più vecchi in alto, si apre sull'ultimo), avatar, nome, data relativa con tooltip assoluta, "modificato". Editor Tiptap come la descrizione più le menzioni; `Ctrl/Cmd+Invio` invia. Modifica ed eliminazione (soft, `archived_at`) dei propri commenti; admin e owner di tutti.
@@ -223,5 +238,5 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - Eliminazione di una vista salvata con dialog shadcn invece di `window.confirm` (resto di M1).
 
 ## Prossimo passo
-- Claudio: aprire la PR 1 (`feat/m3-comments-attachments` → `main`), guardare il job `e2e`, provare in produzione dopo il merge: una menzione in un commento, un PDF con anteprima, un file trascinato sul pannello.
-- Poi PR 2 (follower, notifiche in-app, campanella, preferenze) e PR 3 (email Resend, cron, export, `docs/SETUP_M3.md`).
+- Claudio: aprire la PR 1 (`feat/m3-comments-attachments` → `main`) e la PR 2 (`feat/m3-notifications` → `feat/m3-comments-attachments`), guardare il job `e2e`. Dopo il merge, in due: una menzione in un commento e la campanella dell'altro; un PDF con anteprima; un file trascinato sul pannello.
+- Poi PR 3 (email Resend, cron, export, `docs/SETUP_M3.md`).

@@ -1,8 +1,10 @@
 /**
  * Routes reachable without a session. /api/e2e/ holds the test-only sign-in
  * route (ADR-007): outside test runs nothing exists there, so it answers 404.
+ * /api/cron/ holds the job routes: no user session there, each checks the
+ * CRON_SECRET bearer itself (ADR-009).
  */
-const PUBLIC_PREFIXES = ["/login", "/unauthorized", "/auth/", "/api/e2e/"];
+const PUBLIC_PREFIXES = ["/login", "/unauthorized", "/auth/", "/api/e2e/", "/api/cron/"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));

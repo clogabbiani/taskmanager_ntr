@@ -57,6 +57,13 @@
       "when": 1796127285110,
       "tag": "0007_m3_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796130787993,
+      "tag": "0008_m3_email_queue_backups",
+      "breakpoints": true
     }
   ]
 }

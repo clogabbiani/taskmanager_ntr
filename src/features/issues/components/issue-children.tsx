@@ -32,6 +32,7 @@ import { CHILD_TYPE, type IssueRow, type StatusRow } from "../model";
 import { computeEpicProgress } from "../progress";
 import { fetchChildren, queryKeys } from "../queries";
 import { AvatarStack, IssueTypeIcon, ProgressBar, StatusBadge } from "./bits";
+import { EMPTY } from "@/lib/empty";
 
 function ChildRow({
   child,
@@ -44,7 +45,7 @@ function ChildRow({
   status: StatusRow | undefined;
   canReorder: boolean;
 }) {
-  const { data: members = [] } = useMembers();
+  const { data: members = EMPTY } = useMembers();
   const sortable = useSortable({ id: child.id, disabled: !canReorder });
   const style = { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition };
   const assignees = members.filter((m) => child.assignee_ids.includes(m.id));
@@ -103,7 +104,7 @@ export function IssueChildren({
   const childType = CHILD_TYPE[issue.type];
   const supabase = useSupabase();
   const qc = useQueryClient();
-  const { data: children = [] } = useQuery({
+  const { data: children = EMPTY } = useQuery({
     queryKey: queryKeys.children(issue.id),
     queryFn: () => fetchChildren(supabase, issue.id),
     enabled: childType !== null,

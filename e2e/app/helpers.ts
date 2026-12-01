@@ -15,11 +15,23 @@ export function requireAuth() {
 
 export const unique = (prefix: string) => `${prefix} ${Date.now().toString(36)}`;
 
+/**
+ * Presses a global shortcut until it takes effect. The server-rendered page is
+ * on screen before React has attached its key listeners, so the first press
+ * right after a navigation can be lost.
+ */
+export async function pressUntil(page: Page, key: string, check: () => Promise<void>) {
+  await expect(async () => {
+    await page.keyboard.press(key);
+    await check();
+  }).toPass({ timeout: 15_000 });
+}
+
 /** Creates an issue with the quick-create dialog (shortcut C) and waits for its detail. */
 export async function quickCreate(page: Page, title: string, type?: "Epic" | "Task") {
   await page.goto(`/p/${PROJECT}`);
-  await page.keyboard.press("c");
   const dialog = page.getByRole("dialog", { name: it.quickCreate.title });
+  await pressUntil(page, "c", () => expect(dialog).toBeVisible({ timeout: 1_000 }));
   await dialog.getByLabel(it.quickCreate.titleLabel).fill(title);
   if (type) {
     await dialog.getByRole("combobox", { name: it.quickCreate.type }).click();

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { PARENT_TYPE, type IssueType } from "../model";
 import { fetchParentCandidates, queryKeys } from "../queries";
 import { IssueTypeIcon } from "./bits";
+import { EMPTY } from "@/lib/empty";
 
 /** Picks the parent of an issue of `type` among the project's epics (tasks) or tasks (subtasks). */
 export function ParentPicker({
@@ -36,7 +37,7 @@ export function ParentPicker({
   const [open, setOpen] = useState(false);
   const supabase = useSupabase();
   const parentType = PARENT_TYPE[type];
-  const { data: candidates = [] } = useQuery({
+  const { data: candidates = EMPTY } = useQuery({
     queryKey: queryKeys.parents(projectId, parentType ?? "epic"),
     queryFn: () => fetchParentCandidates(supabase, projectId, parentType!),
     enabled: Boolean(parentType),

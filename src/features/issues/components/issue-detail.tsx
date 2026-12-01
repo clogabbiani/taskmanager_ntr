@@ -52,6 +52,7 @@ import { IssueChildren } from "./issue-children";
 import { IssueLinks } from "./issue-links";
 import { IssueMenu } from "./issue-menu";
 import { ParentPicker } from "./parent-picker";
+import { EMPTY } from "@/lib/empty";
 
 type Mode = "sheet" | "page";
 
@@ -128,11 +129,11 @@ export function IssueDetail({
   const supabase = useSupabase();
   const qc = useQueryClient();
   const { data: issue, isLoading } = useIssue(projectKey, number);
-  const { data: statuses = [] } = useStatuses(issue?.project_id);
-  const { data: members = [] } = useMembers();
-  const { data: labels = [] } = useLabels();
-  const { data: collaborators = [] } = useCollaboratorNames();
-  const { data: links = [] } = useQuery({
+  const { data: statuses = EMPTY } = useStatuses(issue?.project_id);
+  const { data: members = EMPTY } = useMembers();
+  const { data: labels = EMPTY } = useLabels();
+  const { data: collaborators = EMPTY } = useCollaboratorNames();
+  const { data: links = EMPTY } = useQuery({
     queryKey: queryKeys.links(issue?.id ?? ""),
     queryFn: () => fetchLinks(supabase, issue!.id),
     enabled: Boolean(issue),

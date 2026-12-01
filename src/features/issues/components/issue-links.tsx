@@ -16,6 +16,7 @@ import { invalidateIssues, toastError, unwrap } from "../hooks";
 import type { IssueRow } from "../model";
 import { queryKeys, searchIssues, type IssueLink } from "../queries";
 import { IssueTypeIcon, StatusBadge } from "./bits";
+import { EMPTY } from "@/lib/empty";
 
 type UiKind = "relates" | "blocks" | "blocked_by";
 
@@ -28,7 +29,7 @@ function AddLink({ issue, onDone }: { issue: IssueRow; onDone: () => void }) {
   const [kind, setKind] = useState<UiKind>("relates");
   const [query, setQuery] = useState("");
   const q = useDebounced(query.trim(), 200);
-  const { data: results = [] } = useQuery({
+  const { data: results = EMPTY } = useQuery({
     queryKey: queryKeys.search(q),
     queryFn: () => searchIssues(supabase, q, 10),
     enabled: q.length >= 2,

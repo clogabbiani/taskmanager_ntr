@@ -1,6 +1,6 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-11-30 (sessione 4, M2 Viste)
+Aggiornato: 2026-12-01 (fix CI E2E dopo M2)
 
 ## Stato
 - **M0 e M1 chiuse**, mergiate e verificate a mano in produzione (DoD M1 superata sul progetto di prova `TST`).
@@ -9,6 +9,13 @@ Aggiornato: 2026-11-30 (sessione 4, M2 Viste)
   - PR 2 `feat/m2-board-calendar` (figlia della PR 1) — Kanban e Calendario: **codice pronto**, stesse verifiche bloccate.
   - PR 3 `feat/m2-mytasks-realtime` (figlia della PR 2) — I miei task, Realtime, Playwright in CI, rifiniture: **codice pronto**, stesse verifiche bloccate; job CI `e2e` mai eseguito.
 - **Codice M2 completo.** La DoD va verificata a mano da Claudio (checklist sotto) dopo aver riattivato il progetto Supabase.
+
+## Fix CI E2E (2026-12-01, branch `fix/ci-e2e`)
+- Il primo run del job `e2e` era fallito per timeout. Causa: **bug dell'app**, non della CI. In Tabella i default `data = []` delle query cambiavano identità a ogni render durante il caricamento e TanStack Table entrava in un ciclo di render; premendo `C` in quel momento la scheda si bloccava. Corretto con `EMPTY` (`src/lib/empty.ts`) in tutte le query e `autoResetAll: false`. Dettagli nella revisione di ADR-007.
+- Job `e2e`: limite 15 minuti, ogni attesa con limite e messaggio, build compilato in modalità test al posto di `next dev`, CLI Supabase fissata a 3.4.0. Resta lo stack Supabase locale; l'alternativa "progetto reale + secret" è valutata e scartata in ADR-007.
+- Guardia a runtime della route di login di test: ora richiede `NODE_ENV=test` reale (prima "non production").
+- Quattro spec corretti (corse con l'idratazione, selettore ambiguo, campo sull'issue sbagliata, drag nel calendario).
+- Verificato in locale con Docker e stack Supabase locale: 12 E2E su 12 in 1,8 minuti; 265 Vitest; lint, typecheck, build di produzione; `/api/e2e/login` → 404 nel build di produzione con il flag. **Da verificare**: il run su GitHub Actions.
 
 ## DoD M2 — checklist per Claudio
 Prerequisiti, nell'ordine: riattivare il progetto Supabase (vedi Escalation) → aprire le tre PR dai link stampati da `git push` e controllare la CI → `pnpm db:migrate` sul DB reale (migrazione `0004`, Realtime) → `pnpm db:seed:demo` → merge PR 1 → 2 → 3 → deploy Vercel. Nel dashboard Supabase controllare che Realtime sia attivo (Database → Publications: `supabase_realtime` con `issues`, `issue_assignees`, `issue_labels`, `statuses`).

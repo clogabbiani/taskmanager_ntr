@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { it } from "../../src/i18n/it";
 import { t } from "../../src/i18n/format";
-import { PROJECT, quickCreate, requireAuth, unique } from "./helpers";
+import { PROJECT, pressUntil, quickCreate, requireAuth, unique } from "./helpers";
 
 test.beforeEach(() => requireAuth());
 
@@ -62,8 +62,7 @@ test("zoom with the keyboard and keep it in the URL", async ({ page }) => {
   await page.goto(`/p/${PROJECT}?v=timeline`);
   const timeline = page.getByTestId("timeline");
   await expect(timeline).toHaveAttribute("data-zoom", "week");
-  await page.keyboard.press("-");
-  await expect(timeline).toHaveAttribute("data-zoom", "month");
+  await pressUntil(page, "-", () => expect(timeline).toHaveAttribute("data-zoom", "month", { timeout: 1_000 }));
   await expect(page).toHaveURL(/[?&]zoom=month/);
   await page.keyboard.press("+");
   await page.keyboard.press("+");

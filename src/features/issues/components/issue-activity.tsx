@@ -9,12 +9,13 @@ import { useLabels, useMembers } from "../hooks";
 import type { StatusRow } from "../model";
 import { fetchActivity, queryKeys } from "../queries";
 import { UserAvatar } from "./bits";
+import { EMPTY } from "@/lib/empty";
 
 export function IssueActivity({ issueId, statuses }: { issueId: string; statuses: StatusRow[] }) {
   const supabase = useSupabase();
-  const { data: members = [] } = useMembers();
-  const { data: labels = [] } = useLabels();
-  const { data: rows = [], isLoading } = useQuery({
+  const { data: members = EMPTY } = useMembers();
+  const { data: labels = EMPTY } = useLabels();
+  const { data: rows = EMPTY, isLoading } = useQuery({
     queryKey: queryKeys.activity(issueId),
     queryFn: () => fetchActivity(supabase, issueId),
   });

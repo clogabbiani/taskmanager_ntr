@@ -34,6 +34,7 @@ import { useSupabase } from "@/lib/supabase/use-supabase";
 import { createView, deleteView, updateView } from "../actions";
 import { fetchSavedViews, savedViewsKey, type SavedView } from "../queries";
 import type { ViewKind, ViewState } from "../use-view-state";
+import { EMPTY } from "@/lib/empty";
 
 export function useSavedViews() {
   const supabase = useSupabase();
@@ -56,7 +57,7 @@ export function SavedViewsMenu({
 }) {
   const { member } = useApp();
   const qc = useQueryClient();
-  const { data: all = [] } = useSavedViews();
+  const { data: all = EMPTY } = useSavedViews();
   const views = all.filter((v) => v.project_id === projectId && v.kind === kind);
   const current = views.find((v) => v.id === state.viewId);
   const [dialog, setDialog] = useState(false);

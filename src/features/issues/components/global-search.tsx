@@ -17,6 +17,7 @@ import { useSupabase } from "@/lib/supabase/use-supabase";
 import { useDebounced } from "@/lib/use-debounced";
 import { queryKeys, searchIssues, type SearchResult } from "../queries";
 import { IssueTypeIcon } from "./bits";
+import { EMPTY } from "@/lib/empty";
 
 /** Ctrl/Cmd+K: key, title and Italian full-text search across readable issues (§5.1). */
 export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -24,7 +25,7 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
   const supabase = useSupabase();
   const [query, setQuery] = useState("");
   const q = useDebounced(query.trim(), 200);
-  const { data: results = [], isFetching } = useQuery({
+  const { data: results = EMPTY, isFetching } = useQuery({
     queryKey: queryKeys.search(q),
     queryFn: () => searchIssues(supabase, q, 30),
     enabled: open && q.length >= 2,

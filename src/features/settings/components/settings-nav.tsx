@@ -13,7 +13,11 @@ const ADMIN_LINKS = [
 
 export function SettingsNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
-  const links = [...(isAdmin ? ADMIN_LINKS : []), { href: "/settings/profile", label: it.settings.nav.profile }];
+  const links = [
+    ...(isAdmin ? ADMIN_LINKS : []),
+    { href: "/settings/profile", label: it.settings.nav.profile },
+    { href: "/settings/data", label: it.settings.nav.data },
+  ];
   return (
     <nav aria-label={it.settings.title} className="flex gap-1 overflow-x-auto border-b">
       {links.map((l) => {

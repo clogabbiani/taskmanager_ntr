@@ -34,7 +34,47 @@ Verificato in locale: con `NODE_ENV=test E2E_AUTH_BYPASS=1 next dev` la route ri
 
 ## Conseguenze
 
-- Gli E2E girano in modalità sviluppo di Next (`next dev` con `NODE_ENV=test`), perché la route non può esistere in un build di produzione: sono più lenti (compilazione alla prima visita), quindi in CI i timeout sono larghi. Next avvisa che `NODE_ENV=test` non è standard: è atteso.
 - Il login Google resta non coperto dagli E2E (non automatizzabile); il rifiuto degli account fuori allow-list è coperto dai test DB (`tests/db/rls.test.ts`).
-- In locale restano entrambe le strade: `pnpm test:e2e:login` contro un progetto reale, oppure stack locale + `E2E_AUTH_BYPASS=1`.
-- **Non verificato in questa sessione**: il job `e2e` non è mai stato eseguito (su questa macchina Docker non è avviato e manca la CLI Supabase). I nomi delle chiavi di `supabase status -o json` cambiano fra versioni della CLI: `scripts/ci-supabase-env.mjs` ne accetta diversi e, se non li trova, fallisce elencando quelli presenti. Il primo run su GitHub dirà se serve un ritocco.
+- In locale restano entrambe le strade: `pnpm test:e2e:login` contro un progetto reale, oppure stack locale + `E2E_AUTH_BYPASS=1` (con `next dev`, avviato da Playwright).
+
+## Revisione 2026-12-01 — primo run in CI e correzioni (`fix/ci-e2e`)
+
+Il primo run del job `e2e` su GitHub Actions è fallito: 7 test su 12 in timeout a `keyboard.press("c")`, 28,9 minuti di Playwright su 30 di job. L'ho riprodotto in locale con lo stesso stack (`supabase start` + migrazioni + seed + utente di test).
+
+### Causa: un bug dell'app, non della CI
+
+In `IssueTable` i default `const { data = [] } = useQuery(...)` creavano un array nuovo a ogni render finché le query caricavano. Colonne e dati della tabella cambiavano identità a ogni render; TanStack Table ricalcolava il modello e accodava in microtask un reset di stato, che causava un altro render, senza fine fino all'arrivo dei dati. Un tasto premuto in quella finestra (la scorciatoia `C`) rendeva il ciclo sincrono: la scheda si bloccava per sempre, perché nemmeno le risposte delle query potevano più essere elaborate. Su un runner lento la finestra è larga e il blocco quasi certo; in produzione poteva capitare a chi preme `C` subito dopo aver aperto un progetto.
+
+Correzione: `src/lib/empty.ts` espone un'unica lista vuota condivisa (`EMPTY`), usata come default in tutte le query (`data = EMPTY`); la tabella ha `autoResetAll: false`. Lo stesso schema c'era in `issue-children.tsx` (un effetto che copiava la lista in uno stato a ogni render).
+
+### Il job gira su un build compilato, non su `next dev`
+
+Con `next dev` ogni rotta viene compilata alla prima visita: in locale la navigazione al dettaglio di un'issue restava in attesa oltre 20 secondi. Il job ora esegue `next build` e `next start` con `NODE_ENV=test`. La regola resta quella del §2: la route esiste solo se il build è fatto con `E2E_AUTH_BYPASS=1` **e** `NODE_ENV=test`; un build di produzione (`NODE_ENV=production`, come su Vercel) non la contiene, e lo step del job `verify` continua a verificarlo (404).
+
+La seconda guardia a runtime è cambiata: prima era "404 se `NODE_ENV` è `production`", ma il bundler sostituisce `process.env.NODE_ENV` con `"production"` in ogni build compilato, quindi nel build di test rispondeva sempre 404. Ora legge l'ambiente reale del server e applica la stessa regola del build: flag a `1` e `NODE_ENV=test`, altrimenti 404. È più stretta di prima (in `next dev` normale ora risponde 404 anche se il file venisse compilato).
+
+### Limiti di tempo
+
+- Job: `timeout-minutes: 15`.
+- `supabase start`: 5 minuti, poi errore con lo stato dei container. API Supabase pronta: 60 secondi. Server Next pronto: 60 secondi, poi errore con il log del server.
+- Playwright in CI: 60 s per test, 15 s per azione, 30 s per navigazione, 10 s per `expect`, 6 minuti in tutto, stop dopo 4 fallimenti. Prima erano 120 s per test senza limiti intermedi: per questo un blocco costava mezz'ora.
+- La CLI Supabase è fissata alla versione 3.4.0 (prima `latest`).
+
+### Alternativa valutata: progetto Supabase reale dedicato agli E2E, con secret di repository
+
+Scartata, resta lo stack locale. Motivi:
+
+- **La CLI non era il problema.** Nel run fallito lo stack è partito e i passi di setup sono andati a buon fine; il tempo è stato speso tutto nei test bloccati dal bug dell'app.
+- **Login.** La route di test usa email e password. Su un progetto reale andrebbe abilitato il provider email, oppure usata la service role key: la prima è una porta in più da tenere chiusa in un progetto esposto su internet, la seconda viola §3.5.
+- **Stato condiviso.** Gli spec creano issue vere: run concorrenti (due PR, più push) si disturberebbero e il progetto andrebbe ripulito. Lo stack locale nasce vuoto a ogni job.
+- **Secret.** Non sono disponibili alle PR da fork né a Dependabot: il job fallirebbe o andrebbe saltato proprio lì.
+- **Free tier.** Due progetti attivi al massimo e pausa dopo una settimana di inattività: il progetto principale è già andato in pausa una volta (novembre 2026).
+- **Migrazioni.** Ogni PR con una migrazione dovrebbe applicarla a un database condiviso prima del merge.
+
+Da rivalutare solo se `supabase start` dovesse superare spesso il limite di 5 minuti.
+
+### Spec corretti
+
+Gli spec non erano mai girati con un backend vero e avevano quattro difetti propri, corretti senza toccare l'app: tasti premuti prima che React avesse agganciato i listener (`pressUntil` in `e2e/app/helpers.ts`), un'etichetta ambigua ("Testo" è anche il filtro della tabella), campi compilati sull'epic prima che il pannello mostrasse il task, un trascinamento nel calendario che non teneva conto dello scroll della griglia.
+
+Verificato in locale (stack Supabase locale, build di test, impostazioni CI): 12 test su 12 in 1,8 minuti. **Non ancora verificato**: il run su GitHub Actions di questa revisione.

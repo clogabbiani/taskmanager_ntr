@@ -67,15 +67,17 @@ jobs:
 
   # Playwright against a throwaway local Supabase stack (Postgres with our
   # migrations, PostgREST, Auth, Realtime) and the test-only sign-in (ADR-007).
+  # Every wait has its own limit and says what it was waiting for.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     env:
       E2E_AUTH_BYPASS: "1"
       E2E_PROJECT_KEY: DEMO
       E2E_USER_EMAIL: e2e@ntrbiosensors.com
       # Password of a user that exists only in this job's database.
       E2E_USER_PASSWORD: e2e-local-stack-only
+      E2E_PORT: "3100"
     steps:
       - uses: actions/checkout@v4
 
@@ -87,31 +89,87 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 4
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
 
-      - name: Start local Supabase
-        run: supabase start
+      - name: Start local Supabase (limit 5 min)
+        timeout-minutes: 6
+        run: |
+          timeout 300 supabase start || {
+            echo "::error::supabase start did not finish within 5 minutes (image pull or container health)."
+            docker ps -a --format 'table {{.Names}}	{{.Status}}' || true
+            exit 1
+          }
 
       - name: Export connection details
         run: supabase status -o json | node scripts/ci-supabase-env.mjs >> "$GITHUB_ENV"
 
+      - name: Wait for the Supabase API (limit 60 s)
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/health" || true)
+            if [ "$code" = "200" ]; then echo "Supabase API ready after $((i * 2)) s"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::Supabase Auth did not answer 200 on /auth/v1/health within 60 s (last status: $code)."
+          exit 1
+
       - name: Migrations
+        timeout-minutes: 2
         run: pnpm db:migrate
 
       - name: Seed (workspace, DEMO project, test user)
+        timeout-minutes: 2
         run: |
           pnpm db:seed
           pnpm db:seed:demo
           pnpm e2e:user
 
       - name: Install Chromium
+        timeout-minutes: 4
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Playwright
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      # A compiled build, not `next dev`: no route is compiled during the tests.
+      # NODE_ENV=test is what lets the test-only sign-in route into this build.
+      - name: Build (test mode)
+        timeout-minutes: 6
+        run: pnpm exec next build
+        env:
+          NODE_ENV: test
+
+      - name: Start Next.js (limit 60 s)
+        run: |
+          pnpm exec next start --port "$E2E_PORT" > next-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$E2E_PORT/login" || true)
+            if [ "$code" = "200" ]; then echo "Next.js ready after $((i * 2)) s"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::Next.js did not answer 200 on /login within 60 s (last status: $code). Server log follows."
+          cat next-server.log
+          exit 1
+        env:
+          NODE_ENV: test
+
+      # No webServer in this run: Playwright uses the server started above.
+      - name: Playwright (limit 6 min)
+        timeout-minutes: 7
         run: pnpm test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:3100
+
+      - name: Next.js server log
+        if: failure()
+        run: tail -n 200 next-server.log || true
 
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -120,6 +178,7 @@ jobs:
           path: |
             playwright-report
             test-results
+            next-server.log
           retention-days: 7
 
       - name: Stop Supabase

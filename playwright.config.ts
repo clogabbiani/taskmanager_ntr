@@ -22,11 +22,22 @@ export default defineConfig({
   workers: 1,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
-  reporter: ci ? [["github"], ["html", { open: "never" }]] : "list",
-  // The dev server compiles each route on first use: be patient on cold CI runners.
-  timeout: ci ? 120_000 : 30_000,
-  expect: { timeout: ci ? 20_000 : 5_000 },
-  use: { baseURL, trace: "retain-on-failure", locale: "it-IT", timezoneId: "Europe/Rome" },
+  reporter: ci ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
+  // CI runs against a compiled build (ADR-007): a test that needs more than a
+  // minute is stuck, and a stuck suite must end well before the job's limit.
+  timeout: ci ? 60_000 : 30_000,
+  globalTimeout: ci ? 6 * 60_000 : 0,
+  maxFailures: ci ? 4 : 0,
+  expect: { timeout: ci ? 10_000 : 5_000 },
+  use: {
+    baseURL,
+    trace: "retain-on-failure",
+    locale: "it-IT",
+    timezoneId: "Europe/Rome",
+    // Each step fails on its own, naming the element or the URL it waited for.
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
+  },
   projects: [
     { name: "public", testMatch: /smoke\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
     {
@@ -35,9 +46,7 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], channel: "chrome", headless: false },
       timeout: 300_000,
     },
-    ...(bypass
-      ? [{ name: "auth", testMatch: /auth\.setup\.ts/, use: { ...devices["Desktop Chrome"] }, timeout: 300_000 }]
-      : []),
+    ...(bypass ? [{ name: "auth", testMatch: /auth\.setup\.ts/, use: { ...devices["Desktop Chrome"] } }] : []),
     {
       name: "app",
       testMatch: /app[\\/].*\.spec\.ts/,

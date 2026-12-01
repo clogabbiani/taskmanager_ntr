@@ -28,14 +28,22 @@ test("create an issue from a calendar day and move its due date", async ({ page 
 
   // Drag the chip two days later.
   const from = (await chip.boundingBox())!;
-  const to = (await day(second).boundingBox())!;
+  const centre = async () => {
+    const box = (await day(second).boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
   await page.mouse.move(from.x + 20, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + 32, from.y + from.height / 2 + 4, { steps: 3 });
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 16, { steps: 12 });
+  await page.mouse.move(...(await centre()), { steps: 12 });
+  // The grid can scroll while dragging near its edge: aim again at where the day is now.
+  await page.mouse.move(...(await centre()), { steps: 3 });
   await page.mouse.up();
   await expect(day(second).locator(chip)).toBeVisible();
 
   await chip.press("Enter");
-  await expect(page.getByRole("button", { name: it.issue.fields.due_date })).toContainText(italian(second));
+  // Exact name: the calendar chips behind the panel mention the due date too.
+  await expect(page.getByRole("button", { name: it.issue.fields.due_date, exact: true })).toContainText(
+    italian(second),
+  );
 });

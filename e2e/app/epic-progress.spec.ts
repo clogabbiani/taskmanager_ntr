@@ -22,6 +22,8 @@ test("epic progress is computed from its tasks weighted by planned days", async 
   ] as const) {
     await page.goto(epicPath);
     await page.getByRole("link", { name: new RegExp(title) }).click();
+    // The panel still shows the epic until the task loads: its fields must not be filled by mistake.
+    await expect(page.getByRole("textbox", { name: it.issue.fields.title })).toHaveValue(title);
     const daysInput = page.getByRole("spinbutton", { name: it.issue.fields.planned_days });
     await daysInput.fill(days);
     await daysInput.press("Enter");

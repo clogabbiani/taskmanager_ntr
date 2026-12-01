@@ -20,7 +20,8 @@ test("add a link to the description from the popover, without browser prompts", 
   await expect(page.getByText(it.issue.toolbar.linkInvalid)).toBeVisible();
 
   await page.getByLabel(it.issue.toolbar.linkUrl).fill("example.org/specifica");
-  await page.getByLabel(it.issue.toolbar.linkText).fill("Specifica");
+  // "Testo" is also the label of the text filter of the table behind the panel.
+  await page.getByPlaceholder(it.issue.toolbar.linkTextPlaceholder).fill("Specifica");
   await page.getByRole("button", { name: it.issue.toolbar.linkApply }).click();
   await page.getByRole("button", { name: it.issue.save, exact: true }).click();
 

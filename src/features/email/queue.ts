@@ -22,15 +22,19 @@ export type QueueCandidate = {
   emailed_at: string | null;
 };
 
-/** Oldest and newest creation time a run looks at. */
+/** Oldest and newest creation time a run looks at (skipReason applies the wait, kind by kind). */
 export function emailWindow(now: Date): { from: string; to: string } {
-  return {
-    from: new Date(now.getTime() - EMAIL_MAX_AGE_MS).toISOString(),
-    to: new Date(now.getTime() - EMAIL_DELAY_MS).toISOString(),
-  };
+  return { from: new Date(now.getTime() - EMAIL_MAX_AGE_MS).toISOString(), to: now.toISOString() };
 }
 
 export type SkipReason = "too_recent" | "too_old" | "read" | "already_emailed" | "preference_off";
+
+/**
+ * Kinds sent without the two-minute wait. The wait exists so that who is in
+ * the app and reads a notification gets no email; a deadline reminder is
+ * created by the morning job itself, nobody is reacting to it.
+ */
+export const IMMEDIATE_KINDS: ReadonlySet<NotificationKind> = new Set(["due_soon"]);
 
 /** Why a notification gets no email now, or null when it is due. */
 export function skipReason(
@@ -41,7 +45,7 @@ export function skipReason(
   if (candidate.emailed_at) return "already_emailed";
   if (candidate.read_at) return "read";
   const age = now.getTime() - new Date(candidate.created_at).getTime();
-  if (!(age >= EMAIL_DELAY_MS)) return "too_recent";
+  if (!(age >= (IMMEDIATE_KINDS.has(candidate.kind) ? 0 : EMAIL_DELAY_MS))) return "too_recent";
   if (age > EMAIL_MAX_AGE_MS) return "too_old";
   // No row yet means the defaults: every email on.
   if (prefs && !prefs[PREF_OF_KIND[candidate.kind]]) return "preference_off";

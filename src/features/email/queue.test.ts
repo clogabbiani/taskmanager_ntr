@@ -35,6 +35,15 @@ describe("skipReason", () => {
     expect(skipReason(candidate({ created_at: ago(-30_000) }), allOn, now)).toBe("too_recent");
   });
 
+  it("sends deadline reminders at once: the morning job creates and emails them in one go", () => {
+    expect(skipReason(candidate({ kind: "due_soon", created_at: ago(1000) }), allOn, now)).toBeNull();
+    expect(skipReason(candidate({ kind: "due_soon", created_at: ago(-30_000) }), allOn, now)).toBe("too_recent");
+    expect(skipReason(candidate({ kind: "due_soon", created_at: ago(1000), read_at: ago(500) }), allOn, now)).toBe(
+      "read",
+    );
+    expect(skipReason(candidate({ kind: "assigned", created_at: ago(1000) }), allOn, now)).toBe("too_recent");
+  });
+
   it("does not email what was read in the meantime", () => {
     expect(skipReason(candidate({ read_at: ago(60_000) }), allOn, now)).toBe("read");
   });
@@ -86,8 +95,8 @@ describe("selectForEmail", () => {
 });
 
 describe("emailWindow", () => {
-  it("spans from two days ago to two minutes ago", () => {
-    expect(emailWindow(now)).toEqual({ from: "2026-11-29T10:00:00.000Z", to: "2026-12-01T09:58:00.000Z" });
+  it("spans the last two days", () => {
+    expect(emailWindow(now)).toEqual({ from: "2026-11-29T10:00:00.000Z", to: "2026-12-01T10:00:00.000Z" });
   });
 });
 

@@ -1,6 +1,6 @@
 # ADR-009 — Email, coda con ritardo e job pianificati
 
-Data: 2026-12-01 · Stato: accettata, con una **escalation aperta** (punto 3) · Milestone: M3 (PR 3)
+Data: 2026-12-01 · Stato: accettata; **email spente dal 2026-12-02** (vedi Revisione in fondo) · Milestone: M3 (PR 3)
 
 ## Contesto
 
@@ -83,3 +83,18 @@ I job passano da PostgREST con la service role: **`DATABASE_URL` non serve su Ve
 - `src/features/email/mailer.test.ts`: in `NODE_ENV=test` nessuna richiesta HTTP; con Resend simulato, una sola richiesta batch con mittente, destinatari e i due corpi.
 - `src/features/cron/schedule.test.ts`: ora di Roma estate/inverno e nei giorni di cambio dell'ora, lunedì, potatura dei backup, bearer.
 - `src/features/export/csv.test.ts`, `tests/admin-client.test.ts`.
+
+## Revisione 2026-12-02 — email rinviate alla Fase 2 (`EMAIL_ENABLED`)
+
+Decisione di Claudio: in Fase 1 le notifiche restano solo in-app. Il codice di questa ADR resta nel repo, spento da una variabile.
+
+- **`EMAIL_ENABLED`**, default spento. La accendono solo i valori `true` e `1` (`src/features/email/enabled.ts`): una variabile mancante, vuota o scritta male lascia le email spente.
+- Con la variabile spenta:
+  - `sendingDisabled()` risponde `email_disabled` **prima** di ogni altro controllo: nessuna richiesta raggiunge Resend, anche con `RESEND_API_KEY` impostata e in produzione;
+  - `processEmailQueue` non legge nemmeno la coda: niente lock, `emailed_at` resta `null`;
+  - `GET /api/cron/email` risponde `200` con `{"status":"disabled","reason":"email_disabled",…}` senza toccare il database (e senza bisogno della service role);
+  - il job giornaliero **genera comunque le notifiche `due_soon` in-app**, fa il backup del lunedì e interroga il database ogni giorno (quindi Supabase non va in pausa); non invia digest né email di scadenza;
+  - in Impostazioni → Profilo gli interruttori email e il digest sono nascosti, con la riga "Le notifiche email arriveranno in futuro". Le righe di `notification_prefs` restano come sono.
+- **L'escalation del punto 3 è sospesa**: senza email non serve nessun job ogni 2 minuti. Si riapre il giorno in cui si attivano le email (strada A `pg_cron` o B Vercel Pro).
+- Per riattivare: `EMAIL_ENABLED=true` su Vercel più i passi "solo con le email" di `docs/SETUP_M3.md`. Le notifiche nate mentre le email erano spente e più vecchie di 48 ore non generano email arretrate; quelle più recenti e non lette sì, al primo passaggio della coda.
+- Test: `src/features/email/mailer.test.ts` (nessuna richiesta a Resend con la variabile spenta, in produzione e con la chiave impostata), `src/features/email/process-queue.test.ts` (coda non letta; job giornaliero che crea le `due_soon` e il backup senza digest né email).

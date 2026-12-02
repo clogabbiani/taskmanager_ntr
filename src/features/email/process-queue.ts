@@ -3,14 +3,15 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appUrl } from "@/lib/server-env";
 import { loadPrefs, loadUnread } from "./load";
-import { sendEmails, sendingDisabled } from "./mailer";
+import { emailEnabled } from "./enabled";
+import { sendEmails, sendingDisabled, type DisabledReason } from "./mailer";
 import { claimed, emailWindow, selectForEmail } from "./queue";
 import { renderNotificationEmail } from "./render";
 
 export type QueueReport = {
   status: "ok" | "disabled";
   /** Why nothing was sent, when disabled. */
-  reason?: "test" | "no_api_key";
+  reason?: DisabledReason;
   /** Unread, not emailed, old enough: before preferences. */
   candidates: number;
   /** Due after preferences (at most one batch). */
@@ -22,12 +23,26 @@ export type QueueReport = {
   errors: string[];
 };
 
+/** Report of a run while EMAIL_ENABLED is off. */
+export const EMAIL_OFF: QueueReport = {
+  status: "disabled",
+  reason: "email_disabled",
+  candidates: 0,
+  due: 0,
+  claimed: 0,
+  sent: 0,
+  failed: 0,
+  errors: [],
+};
+
 /**
  * One run of the email queue (CLAUDE.md §5.4, ADR-009): notifications older
  * than two minutes, still unread and not emailed, are locked, rendered and
  * sent. Safe to run twice at once and to run again after a failure.
  */
 export async function processEmailQueue(admin: SupabaseClient, now: Date = new Date()): Promise<QueueReport> {
+  // Emails switched off (Phase 2): the queue is not even read, nothing is locked or marked.
+  if (!emailEnabled()) return EMAIL_OFF;
   const candidates = await loadUnread(admin, emailWindow(now), { notEmailed: true });
   const prefs = await loadPrefs(
     admin,

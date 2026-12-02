@@ -202,15 +202,15 @@ Ogni vista è filtrabile (progetto, stato, tipo, assegnatario, label, rischio, p
 
 ### 5.4 Notifiche
 - In-app: campanella con contatore, lista, segna tutto come letto. Generate per menzione, assegnazione, commento su issue che segui (creatore, assegnatari, chi ha commentato), cambio stato su issue che segui, scadenza entro 24 h (job giornaliero).
-- Email via Resend secondo `notification_prefs`, con de-duplicazione: un'email per evento, mai per evento già letto in-app entro 2 minuti (coda con ritardo). Digest giornaliero opzionale.
-- Un job cron (Vercel Cron) alle 07:30 Europe/Rome per `due_soon` e digest.
+- **Email: rinviate alla Fase 2** (decisione 2026-12-02). In Fase 1 le notifiche sono solo in-app. Il codice esiste già (Resend, coda con ritardo di 2 minuti, digest giornaliero, preferenze in `notification_prefs`) ma è spento dalla variabile `EMAIL_ENABLED` (default `false`): con `false` nessuna email parte e nessuna chiamata raggiunge Resend, anche con `RESEND_API_KEY` impostata; in Impostazioni → Profilo gli interruttori email e il digest sono nascosti. Per attivarle: `docs/SETUP_M3.md`.
+- Un job cron (Vercel Cron) alle 07:30 Europe/Rome genera le notifiche `due_soon` in-app, esegue il backup settimanale (§6.5) e tiene sveglio il progetto Supabase. Con le email attive invia anche i digest.
 
 ### 5.5 Amministrazione
 - Impostazioni workspace: membri e ruoli, allow-list accessi, label (rinomina, colore, merge di due label, elimina), progetti (crea, key, colore, privato, stati).
 - Impostazioni utente: preferenze notifiche, avatar da Google.
 
 ### 5.6 Esplicitamente fuori dalla Fase 1
-GitHub, Google Calendar, email in ingresso, PWA/push, automazioni, time tracking, sprint, report/grafici, app nativa, inglese, multi-workspace in UI, commenti threaded, custom field definiti dall'utente.
+**Notifiche via email** (in uscita: Resend, digest; il codice è pronto e spento da `EMAIL_ENABLED`, vedi §5.4), GitHub, Google Calendar, email in ingresso, PWA/push, automazioni, time tracking, sprint, report/grafici, app nativa, inglese, multi-workspace in UI, commenti threaded, custom field definiti dall'utente.
 
 ---
 
@@ -311,3 +311,4 @@ Stima indicativa: M0 1 sessione, M1 2-3, M2 2-3, M3 2, M4 1. Il Gantt è il risc
 | 2026-10-29 | Collaboratori esterni come testo, non utenti | Fornitori e consulenti non accedono al tool; evita account fantasma |
 | 2026-10-29 | Progress epic calcolato, non editabile | Evita incoerenze tra padre e figli |
 | 2026-10-29 | Nessuna funzione QMS | Dichiarato esplicitamente fuori scopo dal team |
+| 2026-12-02 | Notifiche email rinviate alla Fase 2; in Fase 1 solo in-app. Codice presente, spento da `EMAIL_ENABLED` (default `false`) | Evita ora account Resend, verifica del dominio e un job ogni 2 minuti (non disponibile su Vercel Hobby); la campanella copre l'uso di quattro persone |

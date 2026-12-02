@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { emailEnabled } from "@/features/email/enabled";
 import { loadUnread, type LoadedNotification } from "@/features/email/load";
 import { RESEND_BATCH_LIMIT, sendEmails, sendingDisabled } from "@/features/email/mailer";
 import { processEmailQueue, type QueueReport } from "@/features/email/process-queue";
@@ -67,6 +68,8 @@ async function notifyDueSoon(admin: SupabaseClient, now: Date) {
  * 24 hours they have not read yet; nobody gets an empty one.
  */
 async function sendDigests(admin: SupabaseClient, now: Date) {
+  // Emails switched off (Phase 2): no digest, and no reason to read who wants one.
+  if (!emailEnabled()) return { recipients: 0, sent: 0, skipped: "email_disabled" };
   const { data, error } = await admin.from("notification_prefs").select("user_id").eq("email_digest", "daily");
   if (error) throw new Error(error.message);
   const userIds = ((data ?? []) as { user_id: string }[]).map((p) => p.user_id);

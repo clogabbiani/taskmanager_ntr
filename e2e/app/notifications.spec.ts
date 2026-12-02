@@ -69,8 +69,16 @@ test("follow and unfollow an issue from its menu", async ({ page }) => {
   await expect(page.getByText(it.notifications.followed)).toBeVisible();
 });
 
-test("notification preferences are saved", async ({ page }) => {
+test("email preferences: hidden while emails are off, saved when they are on", async ({ page }) => {
   await page.goto("/settings/profile");
+  await expect(page.getByRole("heading", { name: it.settings.profile.notifications })).toBeVisible();
+  if (process.env.EMAIL_ENABLED !== "true") {
+    // Default (emails postponed to Phase 2): no switches, one line saying so.
+    await expect(page.getByText(it.settings.profile.emailLater)).toBeVisible();
+    await expect(page.getByRole("switch")).toHaveCount(0);
+    await expect(page.getByText(it.settings.profile.digest)).toHaveCount(0);
+    return;
+  }
   const toggle = page.getByRole("switch", { name: it.settings.profile.emailOnComment });
   const before = await toggle.getAttribute("aria-checked");
   await toggle.click();

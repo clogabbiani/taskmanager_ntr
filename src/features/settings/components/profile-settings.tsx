@@ -14,9 +14,12 @@ import { useRunAction } from "./use-run-action";
 export function ProfileSettings({
   user,
   prefs,
+  emailEnabled,
 }: {
   user: { display_name: string; email: string; avatar_url: string | null };
   prefs: NotificationPrefs;
+  /** False while emails are postponed (EMAIL_ENABLED): the email switches are hidden. */
+  emailEnabled: boolean;
 }) {
   const { run, pending } = useRunAction();
   const [name, setName] = useState(user.display_name);
@@ -51,9 +54,17 @@ export function ProfileSettings({
           <h2 id="profile-notifications" className="text-lg font-semibold">
             {it.settings.profile.notifications}
           </h2>
-          <p className="text-muted-foreground text-sm">{it.settings.profile.notificationsHint}</p>
+          <p className="text-muted-foreground text-sm">
+            {emailEnabled ? it.settings.profile.notificationsHint : it.settings.profile.notificationsInApp}
+          </p>
         </div>
-        <NotificationPrefsForm initial={prefs} />
+        {emailEnabled ? (
+          <NotificationPrefsForm initial={prefs} />
+        ) : (
+          <p className="text-muted-foreground text-sm" data-testid="email-later">
+            {it.settings.profile.emailLater}
+          </p>
+        )}
       </section>
     </div>
   );

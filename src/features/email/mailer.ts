@@ -2,24 +2,30 @@ import "server-only";
 
 import { Resend } from "resend";
 import { emailFrom, resendApiKey } from "@/lib/server-env";
+import { emailEnabled } from "./enabled";
 import type { RenderedEmail } from "./render";
 
 export type SendOutcome = { index: number; ok: true } | { index: number; ok: false; error: string };
+
+/** Why nothing is sent: emails switched off (EMAIL_ENABLED), a test run, or no Resend key. */
+export type DisabledReason = "email_disabled" | "test" | "no_api_key";
 
 export type SendResult = {
   /** "sent": Resend was called. "disabled": nothing left this process. */
   mode: "sent" | "disabled";
   /** Why nothing was sent, when disabled. */
-  reason?: "test" | "no_api_key";
+  reason?: DisabledReason;
   outcomes: SendOutcome[];
 };
 
 /**
- * Why emails must not leave this process, or null when they may. Tests (and
- * the E2E build, which runs with NODE_ENV=test) never call Resend; neither
- * does an environment without an API key.
+ * Why emails must not leave this process, or null when they may. EMAIL_ENABLED
+ * comes first: while it is off nothing is sent even with a Resend key set.
+ * Tests (and the E2E build, which runs with NODE_ENV=test) never call Resend;
+ * neither does an environment without an API key.
  */
-export function sendingDisabled(env: Record<string, string | undefined> = process.env): SendResult["reason"] | null {
+export function sendingDisabled(env: Record<string, string | undefined> = process.env): DisabledReason | null {
+  if (!emailEnabled(env)) return "email_disabled";
   if (env.NODE_ENV === "test") return "test";
   if (!env.RESEND_API_KEY?.trim()) return "no_api_key";
   return null;

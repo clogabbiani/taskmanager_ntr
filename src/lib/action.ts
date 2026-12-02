@@ -16,6 +16,10 @@ export const ERROR_CODES = [
   "status_has_issues",
   "confirm_mismatch",
   "owner_protected",
+  "empty_file",
+  "file_too_large",
+  "upload_failed",
+  "comment_empty",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

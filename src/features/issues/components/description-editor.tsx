@@ -2,35 +2,52 @@
 
 /**
  * Markdown description editor (Tiptap + @tiptap/markdown). Storage format is
- * Markdown in issues.description_md (CLAUDE.md §3.3). Mentions arrive in M3.
+ * Markdown in issues.description_md (CLAUDE.md §3.3), mentions included. The
+ * extensions, the toolbar and the read-only view are shared with the comments.
  */
 import { useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
-import { Bold, Code, Heading2, Italic, Link2, List, ListOrdered } from "lucide-react";
+import { AtSign, Bold, Code, Heading2, Italic, Link2, List, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { it } from "@/i18n/it";
 import { cn } from "@/lib/utils";
+import { mentionExtension, NO_MENTIONS, type MentionSource } from "@/features/comments/mention-extension";
 import { normaliseLinkUrl } from "../link";
 
-const PROSE =
+export const PROSE =
   "prose-sm max-w-none text-sm leading-relaxed [&_a]:text-primary [&_a]:underline [&_code]:bg-muted [&_code]:rounded [&_code]:px-1 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_pre]:bg-muted [&_pre]:rounded-md [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground";
 
-function extensions() {
+/**
+ * Extensions of every Markdown editor and view of the app. `mentions` is the
+ * live list of people `@` proposes; read-only views do not need one.
+ */
+export function editorExtensions(mentions: MentionSource = NO_MENTIONS) {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
       link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" } },
     }),
+    mentionExtension(mentions),
     Markdown,
   ];
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+export function Toolbar({
+  editor,
+  label = it.issue.fields.description,
+  children,
+}: {
+  editor: Editor;
+  /** Accessible name of the toolbar. */
+  label?: string;
+  /** Extra buttons, after the standard ones. */
+  children?: React.ReactNode;
+}) {
   const items = [
     { label: it.issue.toolbar.bold, icon: Bold, active: "bold", run: () => editor.chain().focus().toggleBold().run() },
     {
@@ -60,7 +77,7 @@ function Toolbar({ editor }: { editor: Editor }) {
     { label: it.issue.toolbar.code, icon: Code, active: "code", run: () => editor.chain().focus().toggleCode().run() },
   ];
   return (
-    <div className="flex flex-wrap gap-0.5 border-b p-1" role="toolbar" aria-label={it.issue.fields.description}>
+    <div className="flex flex-wrap gap-0.5 border-b p-1" role="toolbar" aria-label={label}>
       {items.map(({ label, icon: Icon, active, run }) => (
         <Button
           key={label}
@@ -77,6 +94,32 @@ function Toolbar({ editor }: { editor: Editor }) {
         </Button>
       ))}
       <LinkPopover editor={editor} />
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        aria-label={it.issue.toolbar.mention}
+        title={it.issue.toolbar.mention}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          // The list opens on "@" at the start of a word.
+          const { $from } = editor.state.selection;
+          const before = $from.parent.textBetween(
+            Math.max(0, $from.parentOffset - 1),
+            $from.parentOffset,
+            undefined,
+            " ",
+          );
+          editor
+            .chain()
+            .focus()
+            .insertContent(before && before !== " " ? " @" : "@")
+            .run();
+        }}
+      >
+        <AtSign />
+      </Button>
+      {children}
     </div>
   );
 }
@@ -214,18 +257,22 @@ function LinkPopover({ editor }: { editor: Editor }) {
   );
 }
 
-/** Read-only Markdown rendering through the same schema as the editor. */
-function Preview({ markdown, onEdit, disabled }: { markdown: string | null; onEdit: () => void; disabled?: boolean }) {
+/** Read-only Markdown rendering through the same schema as the editor (mentions become chips). */
+export function MarkdownView({ markdown, className }: { markdown: string; className?: string }) {
   const editor = useEditor(
     {
-      extensions: extensions(),
-      content: markdown ?? "",
+      extensions: editorExtensions(),
+      content: markdown,
       contentType: "markdown",
       editable: false,
       immediatelyRender: false,
     },
     [markdown],
   );
+  return <EditorContent editor={editor} className={cn(PROSE, className)} />;
+}
+
+function Preview({ markdown, onEdit, disabled }: { markdown: string | null; onEdit: () => void; disabled?: boolean }) {
   if (!markdown) {
     return (
       <button
@@ -255,22 +302,24 @@ function Preview({ markdown, onEdit, disabled }: { markdown: string | null; onEd
         !disabled && "hover:bg-muted/40 cursor-text",
       )}
     >
-      <EditorContent editor={editor} className={PROSE} />
+      <MarkdownView markdown={markdown} />
     </div>
   );
 }
 
 function Editing({
   markdown,
+  mentions,
   onSave,
   onCancel,
 }: {
   markdown: string | null;
+  mentions?: MentionSource;
   onSave: (md: string | null) => void;
   onCancel: () => void;
 }) {
   const editor = useEditor({
-    extensions: extensions(),
+    extensions: editorExtensions(mentions),
     content: markdown ?? "",
     contentType: "markdown",
     autofocus: "end",
@@ -296,12 +345,13 @@ function Editing({
       onKeyDown={(e) => {
         // Keys typed in a popover (portalled outside this element) are not for the editor.
         if (!e.currentTarget.contains(e.target as Node)) return;
-        if (e.key === "Escape") onCancel();
+        // An Escape the editor used itself (closing the mention list) is not a cancel.
+        if (e.key === "Escape" && !e.defaultPrevented) onCancel();
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
       }}
     >
       <Toolbar editor={editor} />
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} className="relative" />
       <div className="flex justify-end gap-2 border-t p-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           {it.issue.cancel}
@@ -318,16 +368,20 @@ export function DescriptionEditor({
   value,
   onChange,
   disabled,
+  mentions,
 }: {
   value: string | null;
   onChange: (md: string | null) => void;
   disabled?: boolean;
+  /** People `@` proposes (who can read the project). */
+  mentions?: MentionSource;
 }) {
   const [editing, setEditing] = useState(false);
   if (editing && !disabled) {
     return (
       <Editing
         markdown={value}
+        mentions={mentions}
         onCancel={() => setEditing(false)}
         onSave={(md) => {
           setEditing(false);

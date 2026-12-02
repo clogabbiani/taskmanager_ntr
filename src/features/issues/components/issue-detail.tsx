@@ -15,8 +15,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useApp } from "@/components/app-shell/app-context";
+import { IssueAttachments, useAttachments } from "@/features/attachments/components/attachments";
+import { DropZone } from "@/features/attachments/components/drop-zone";
+import { useAttachmentUpload } from "@/features/attachments/use-upload";
 import { canAdmin, canWrite } from "@/features/auth/permissions";
+import { IssueComments } from "@/features/comments/components/comments";
+import { useMentionSource } from "@/features/comments/use-mention-source";
 import { createLabel } from "@/features/labels/actions";
+import { useIssueRealtime } from "@/features/realtime/use-issue-realtime";
 import { it } from "@/i18n/it";
 import { formatDateTime } from "@/lib/dates";
 import { useSupabase } from "@/lib/supabase/use-supabase";
@@ -162,6 +168,11 @@ export function IssueDetail({
     enabled: Boolean(issue) && issue?.type !== "subtask",
   });
   const update = useUpdateIssue();
+  const mentions = useMentionSource(issue?.project_id);
+  const uploader = useAttachmentUpload(issue?.id);
+  const { data: attachments = EMPTY } = useAttachments(issue?.id);
+  // Comments and files added by colleagues appear without reloading.
+  useIssueRealtime(issue?.id);
 
   if (isLoading) {
     return (
@@ -353,52 +364,69 @@ export function IssueDetail({
         ) : null}
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {issue.archived_at ? (
-          <p className="bg-muted text-muted-foreground rounded-md px-3 py-2 text-sm">{it.issue.archivedBanner}</p>
-        ) : null}
-        {blocked ? (
-          <Badge variant="destructive" className="w-fit">
-            <Ban />
-            {it.issue.blocked}
-          </Badge>
-        ) : null}
+      {/* Files dropped anywhere on the panel are attached to the issue. */}
+      <DropZone
+        disabled={!canEdit}
+        hint={it.attachments.dropHint}
+        className="flex min-h-0 flex-1 flex-col"
+        onFiles={(files) => void uploader.upload(files)}
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+          {issue.archived_at ? (
+            <p className="bg-muted text-muted-foreground rounded-md px-3 py-2 text-sm">{it.issue.archivedBanner}</p>
+          ) : null}
+          {blocked ? (
+            <Badge variant="destructive" className="w-fit">
+              <Ban />
+              {it.issue.blocked}
+            </Badge>
+          ) : null}
 
-        <TitleEditor value={issue.title} disabled={!canEdit} onChange={(title) => save({ title })} />
+          <TitleEditor value={issue.title} disabled={!canEdit} onChange={(title) => save({ title })} />
 
-        <Tabs defaultValue="details" className="gap-4">
-          <TabsList>
-            <TabsTrigger value="details">{it.issue.tabs.details}</TabsTrigger>
-            <TabsTrigger value="activity">{it.issue.tabs.activity}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="details">
-            <div className={cn("grid gap-6", (mode === "page" || expanded) && "lg:grid-cols-[1fr_22rem]")}>
-              <div className={cn("flex flex-col gap-6", (mode === "page" || expanded) && "lg:order-2")}>
-                {properties}
-              </div>
-              <div className="flex min-w-0 flex-col gap-6">
-                <section className="flex flex-col gap-2">
-                  <h3 className="text-sm font-semibold">{it.issue.fields.description}</h3>
-                  <DescriptionEditor
-                    value={issue.description_md}
-                    disabled={!canEdit}
-                    onChange={(description_md) => save({ description_md })}
+          <Tabs defaultValue="details" className="gap-4">
+            <TabsList>
+              <TabsTrigger value="details">{it.issue.tabs.details}</TabsTrigger>
+              <TabsTrigger value="activity">{it.issue.tabs.activity}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="details">
+              <div className={cn("grid gap-6", (mode === "page" || expanded) && "lg:grid-cols-[1fr_22rem]")}>
+                <div className={cn("flex flex-col gap-6", (mode === "page" || expanded) && "lg:order-2")}>
+                  {properties}
+                </div>
+                <div className="flex min-w-0 flex-col gap-6">
+                  <section className="flex flex-col gap-2">
+                    <h3 className="text-sm font-semibold">{it.issue.fields.description}</h3>
+                    <DescriptionEditor
+                      value={issue.description_md}
+                      disabled={!canEdit}
+                      mentions={mentions}
+                      onChange={(description_md) => save({ description_md })}
+                    />
+                  </section>
+                  <IssueAttachments issueId={issue.id} canEdit={canEdit} uploader={uploader} />
+                  <IssueChildren issue={issue} projectKey={issue.project_key} statuses={statuses} canEdit={canEdit} />
+                  <IssueLinks issue={issue} links={links} canEdit={canEdit} />
+                  <IssueComments
+                    issueId={issue.id}
+                    canComment={canEdit}
+                    mentions={mentions}
+                    attachments={attachments}
+                    uploader={uploader}
                   />
-                </section>
-                <IssueChildren issue={issue} projectKey={issue.project_key} statuses={statuses} canEdit={canEdit} />
-                <IssueLinks issue={issue} links={links} canEdit={canEdit} />
-                <p className="text-muted-foreground text-xs">
-                  {it.issue.fields.created} {formatDateTime(issue.created_at)} · {it.issue.fields.updated}{" "}
-                  {formatDateTime(issue.updated_at)}
-                </p>
+                  <p className="text-muted-foreground text-xs">
+                    {it.issue.fields.created} {formatDateTime(issue.created_at)} · {it.issue.fields.updated}{" "}
+                    {formatDateTime(issue.updated_at)}
+                  </p>
+                </div>
               </div>
-            </div>
-          </TabsContent>
-          <TabsContent value="activity">
-            <IssueActivity issueId={issue.id} statuses={statuses} />
-          </TabsContent>
-        </Tabs>
-      </div>
+            </TabsContent>
+            <TabsContent value="activity">
+              <IssueActivity issueId={issue.id} statuses={statuses} />
+            </TabsContent>
+          </Tabs>
+        </div>
+      </DropZone>
     </article>
   );
 }

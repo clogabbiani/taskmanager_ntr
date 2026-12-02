@@ -67,6 +67,12 @@ function listItem(field: string, id: string, l: ActivityLookups): string {
   return id;
 }
 
+/** File name stored in the value of an attachment row. */
+function fileName(value: unknown): string {
+  const name = (value as { file_name?: unknown } | null)?.file_name;
+  return typeof name === "string" && name ? name : it.activity.unknownFile;
+}
+
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 export function describeActivity(row: ActivityRow, l: ActivityLookups): string {
@@ -75,7 +81,16 @@ export function describeActivity(row: ActivityRow, l: ActivityLookups): string {
   switch (row.action) {
     case "created":
       return t(it.activity.created, { actor });
+    case "commented":
+      return t(it.activity.commented, { actor });
+    case "attached":
+      return t(it.activity.attached, { actor, file: fileName(row.new_value) });
     case "archived":
+      // Comments and attachments are "archived" too, with the field saying what.
+      if (row.field === "comment") return t(it.activity.commentDeleted, { actor });
+      if (row.field === "attachment") {
+        return t(it.activity.attachmentDeleted, { actor, file: fileName(row.old_value) });
+      }
       return t(it.activity.archived, { actor });
     case "restored":
       return t(it.activity.restored, { actor });

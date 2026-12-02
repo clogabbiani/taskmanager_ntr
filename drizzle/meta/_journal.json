@@ -36,6 +36,13 @@
       "when": 1796058722460,
       "tag": "0004_realtime_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796084558770,
+      "tag": "0005_m3_comments_attachments",
+      "breakpoints": true
     }
   ]
 }

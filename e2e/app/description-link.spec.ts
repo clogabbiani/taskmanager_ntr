@@ -13,7 +13,11 @@ test("add a link to the description from the popover, without browser prompts", 
   await page.getByRole("button", { name: it.issue.descriptionEmpty }).click();
   const editor = page.getByRole("textbox", { name: it.issue.fields.description });
   await expect(editor).toBeFocused();
-  await page.getByRole("button", { name: it.issue.toolbar.link, exact: true }).click();
+  // The comment editor below has the same toolbar: use the one of the description.
+  await page
+    .getByRole("toolbar", { name: it.issue.fields.description })
+    .getByRole("button", { name: it.issue.toolbar.link, exact: true })
+    .click();
 
   await page.getByLabel(it.issue.toolbar.linkUrl).fill("javascript:alert(1)");
   await page.getByRole("button", { name: it.issue.toolbar.linkApply }).click();

@@ -1,13 +1,45 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-12-01 (sessione 5, M3 Collaborazione — PR 1 e 2)
+Aggiornato: 2026-12-01 (sessione 5, M3 Collaborazione — tre PR pronte)
 
 ## Stato
 - **M0, M1 e M2 chiuse**, mergiate e verificate a mano in produzione (M2 sul progetto DEMO).
-- Fase 1, milestone corrente: **M3 Collaborazione**, in tre PR (vedi `docs/PROMPT_M3.md`):
-  - PR 1 `feat/m3-comments-attachments` → `main` — commenti con menzioni, allegati, attività, Realtime sui commenti: **pronta**, migrazione `0005` già applicata al DB reale.
-  - PR 2 `feat/m3-notifications` (figlia della PR 1) — follower, notifiche in-app, campanella, preferenze: **pronta**, migrazioni `0006` e `0007` già applicate al DB reale.
-  - PR 3 `feat/m3-email-cron` (figlia della PR 2) — email Resend, cron, export, guida operativa: da fare.
+- Fase 1, milestone corrente: **M3 Collaborazione**: codice completo in tre PR (vedi `docs/PROMPT_M3.md`), da aprire e mergiare nell'ordine. Le migrazioni `0005`–`0008` sono **già applicate al DB reale** (sono additive: la produzione attuale continua a funzionare).
+  - PR 1 `feat/m3-comments-attachments` → `main` — commenti con menzioni, allegati, attività, Realtime sui commenti.
+  - PR 2 `feat/m3-notifications` → PR 1 — follower, notifiche in-app, campanella, preferenze.
+  - PR 3 `feat/m3-email-cron` → PR 2 — email Resend, coda con ritardo, job giornaliero, backup, export, guida operativa.
+- **Una escalation aperta** (vedi sotto): il job ogni 2 minuti non può stare in `vercel.json` sul piano Hobby.
+- Le PR non sono aperte da Claude Code (`gh` non è installato): quindi il job `e2e` su GitHub Actions per M3 **non è ancora girato**. In locale, sullo stesso stack che usa la CI, passano 22 E2E su 22.
+
+## DoD M3 — checklist per Claudio
+Prerequisiti, nell'ordine: aprire le tre PR e controllare la CI (job `verify` ed `e2e`) → merge 1 → 2 → 3 → deploy Vercel → `docs/SETUP_M3.md` (Resend, variabili, cron). Le migrazioni non vanno rilanciate: sono già sul DB reale.
+
+- [ ] "Menziono un collega: lui vede la campanella e riceve l'email."
+- [ ] "Carico un PDF e lo apro in anteprima."
+- [ ] "La tab Attività mostra il cambio di stato."
+
+### 6 verifiche manuali in due (Claudio + Edoardo), sul progetto DEMO
+1. **Menzione**: Claudio apre un'issue di DEMO e scrive un commento con `@Edo…`, sceglie Edoardo dall'elenco (frecce + Invio), invia con `Ctrl+Invio`. Nel commento il nome è un chip. Edoardo, con l'app aperta su un'altra pagina, vede il contatore della campanella passare a 1 **senza ricaricare**; apre la campanella, legge "Claudio Gabbiani ti ha menzionato in DEMO-…", clicca: si apre l'issue e il contatore sparisce.
+2. **Commento**: Edoardo risponde con un commento senza menzioni. Claudio (che segue l'issue perché ha commentato) vede comparire il commento **senza ricaricare** e riceve la notifica "ha commentato". Edoardo modifica il proprio commento (compare "modificato") e poi lo elimina; Claudio, come admin, può eliminare un commento di Edoardo, Edoardo non può eliminare quelli di Claudio. Dal menu `…` dell'issue Claudio sceglie "Non seguire più": al commento successivo di Edoardo non riceve nulla.
+3. **Allegato PDF**: Claudio trascina un PDF sul pannello dell'issue: compare in "Allegati" con nome, dimensione, autore. Clic sul nome: anteprima nel riquadro; "Scarica" lo salva con il nome originale. Edoardo vede lo stesso allegato; può eliminarlo solo chi l'ha caricato o un admin (Edoardo è admin: per la controprova serve un membro semplice). Incollare uno screenshot nell'editor di un commento: parte l'upload e nel testo compare il link. Dal telefono: "Scatta foto" apre la fotocamera. Nella tab Attività: "ha allegato …".
+4. **Notifica in-app e Attività**: Claudio assegna l'issue a Edoardo e cambia lo stato da To Do a In Progress. Edoardo riceve due notifiche distinte ("ti ha assegnato", "ha cambiato lo stato"). La tab Attività dell'issue mostra "ha cambiato Stato da To Do a In Progress", "ha commentato", "ha allegato". In `/notifications` il filtro "Non lette" si svuota dopo "Segna tutte come lette".
+5. **Email ricevuta** (dopo `docs/SETUP_M3.md`): Claudio menziona Edoardo; Edoardo **non apre** l'app per 2 minuti. Entro il passaggio successivo della coda riceve l'email "[TASKME] DEMO-…: titolo" con l'estratto del commento e il pulsante che apre l'issue. Controprova: un'altra menzione, che Edoardo legge in campanella entro 2 minuti → nessuna email. Edoardo spegne "Quando vengo menzionato" nelle preferenze → alla menzione successiva nessuna email, la campanella sì.
+6. **Digest**: Edoardo imposta "Riepilogo giornaliero: Ogni giorno alle 07:30" e lascia due o tre notifiche non lette. Il mattino dopo (o subito, con il comando `force=1` della guida) riceve "[TASKME] Riepilogo: N notifiche da leggere" con l'elenco e i link. Con zero notifiche non lette non arriva niente. Il lunedì, in Supabase → Storage → `backups`, compare il file della settimana.
+
+## M3 — PR 3 (email, job pianificati, export)
+- **Email** (`src/features/email/`, ADR-009): un template per tipo (menzione, assegnazione, commento, cambio di stato, scadenza) più il riepilogo; oggetto `[TASKME] DEMO-12: titolo`, chi ha fatto cosa, estratto del commento, pulsante verso l'issue, link alle preferenze nel piede. HTML da componenti React con `@react-email/render`, più la versione in solo testo. Testi in `it.email`. Mittente da `EMAIL_FROM` (default `onboarding@resend.dev`).
+- **Coda con ritardo**: la coda è `notifications` (`emailed_at`). `GET /api/cron/email` invia le email delle notifiche non lette, non inviate, create da più di 2 minuti (le scadenze subito) e da meno di 48 ore, secondo le preferenze; una richiesta batch a Resend, massimo 50 per passaggio. Lock nel DB (`claim_notification_emails`): due passaggi sovrapposti non inviano due volte. Letta entro 2 minuti = nessuna email.
+- **Job giornaliero** `GET /api/cron/daily` (07:30 Europe/Rome, due trigger UTC per l'ora legale, una sola corsa al giorno): notifiche `due_soon` (scadenza oggi o domani), riepiloghi, **backup settimanale** il lunedì nel bucket privato `backups` (ultime 8 copie), un passaggio della coda. Tiene sveglio il progetto Supabase.
+- **Service role**: solo `src/lib/supabase/admin.ts`, importato solo dalle route `/api/cron/*`; un test segue gli import e fallisce se diventa raggiungibile da pagine, componenti, moduli client o server action. Route protette da `Authorization: Bearer <CRON_SECRET>`.
+- **Export manuale**: Impostazioni → Dati (per tutti): "Esporta tutto (JSON)" e "Esporta issue (CSV)" per progetto, generati con i permessi dell'utente (RLS). CSV per Excel in italiano.
+- **Guida operativa** `docs/SETUP_M3.md`: Resend, dominio e record DNS, variabili Vercel, cron, prove con `curl`, lettura dei log.
+- Nessuna richiesta a Resend in `NODE_ENV=test` (con test). `DATABASE_URL` non serve su Vercel.
+
+### Verifiche fatte e non fatte (PR 3)
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (Vitest: selezione della coda, lock su PGlite, testo dei template, mailer senza HTTP in test e con Resend simulato, orari di Roma, CSV, confinamento della service role), `next build` senza avvisi.
+- **`pnpm db:migrate` eseguito sul DB reale** (`0008`).
+- Stack Supabase locale: 22 E2E su 22 (nuovo `export.spec.ts`: download CSV e JSON, 401 delle route senza segreto). Build di produzione con un finto server Resend in locale: due chiamate simultanee alla coda → una sola invia (una richiesta batch, 2 email); notifica letta e notifica troppo recente escluse; terza chiamata a zero. Job giornaliero forzato: 1 issue in scadenza → notifiche, riepilogo inviato, backup di 151 kB scritto nel bucket, report della corsa salvato. Ricetta `pg_cron` + `pg_net` della guida provata sul DB locale (risposta 200).
+- **Non verificate** (servono account e segreti che non ho): invio reale con Resend e consegna in casella; verifica del dominio; i Cron Jobs su Vercel (compresa l'accettazione di `vercel.json` al deploy); `pg_cron` sul progetto Supabase reale; il job `e2e` su GitHub Actions.
 
 ## M3 — PR 2 (follower e notifiche in-app)
 - **Chi segue un'issue** (`issue_followers`, ADR-008): righe aggiunte da trigger per creatore, assegnatari e chi commenta; chi viene menzionato inizia a seguire con la notifica. "Segui / Non seguire più" nel menu `…` dell'issue; chi smette resta in tabella con `muted = true` e non viene riaggiunto. Le issue esistenti sono state riempite dalla migrazione (132 righe sul DB reale).
@@ -48,22 +80,8 @@ Aggiornato: 2026-12-01 (sessione 5, M3 Collaborazione — PR 1 e 2)
 - Quattro spec corretti (corse con l'idratazione, selettore ambiguo, campo sull'issue sbagliata, drag nel calendario).
 - Verificato in locale con Docker e stack Supabase locale: 12 E2E su 12 in 1,8 minuti; 265 Vitest; lint, typecheck, build di produzione; `/api/e2e/login` → 404 nel build di produzione con il flag. **Da verificare**: il run su GitHub Actions.
 
-## DoD M2 — checklist per Claudio
-Prerequisiti, nell'ordine: riattivare il progetto Supabase (vedi Escalation) → aprire le tre PR dai link stampati da `git push` e controllare la CI → `pnpm db:migrate` sul DB reale (migrazione `0004`, Realtime) → `pnpm db:seed:demo` → merge PR 1 → 2 → 3 → deploy Vercel. Nel dashboard Supabase controllare che Realtime sia attivo (Database → Publications: `supabase_realtime` con `issues`, `issue_assignees`, `issue_labels`, `statuses`).
-
-- [ ] "Sposto una card su Kanban e la vedo muoversi in un secondo browser."
-- [ ] "Trascino una barra sul Gantt e le date cambiano."
-- [ ] "Il Gantt con 77 issue è fluido."
-
-### 8 verifiche manuali sul progetto DEMO
-1. **Kanban in due browser**: apri `/p/DEMO?v=board` in due browser (o finestra normale + anonima, due utenti). Sposta una card da To Do a In Progress nel primo: entro circa un secondo si sposta anche nel secondo, senza ricaricare. Nel primo la card non "torna indietro" nemmeno per un attimo.
-2. **Kanban, raggruppamenti**: Colonne → "Per assegnatario". Sposta una card di Claudio nella colonna di Edoardo: nel pannello l'assegnatario è cambiato (Edoardo aggiunto, Claudio tolto). Attiva "Swimlane per epic". Con una card a fuoco, `Alt+→` la sposta nella colonna accanto. Clic sulla card apre il pannello, il trascinamento no.
-3. **Drag sul Gantt**: `/p/DEMO?v=timeline`, zoom Mese (tasto `-`). Trascina una barra di qualche giorno e allunga il bordo destro di un'altra: apri il pannello e controlla Inizio e Scadenza; nella tab Attività ci sono i due cambi di data.
-4. **Gantt, pianificazione e fluidità**: scorri in fondo a "Non pianificate", trascina la maniglia di DEMO-31 sulla timeline: compare la barra (inizio = punto di rilascio, fine = inizio + giorni pianificati, o +5). Scorri su e giù e cambia zoom con `+`/`-`: nessuno scatto. Comprimi un'epic, salva la vista (condivisa) e riaprila dalla sidebar: zoom ed epic compresse sono quelli salvati.
-5. **Calendario**: `/p/DEMO?v=calendar`, vai a marzo 2026 con le frecce. Trascina un chip su un altro giorno e controlla la scadenza nel pannello. Clic su un giorno vuoto → "Nuova issue" con quella scadenza. Lunedì è il primo giorno; "Oggi" riporta al mese corrente con il giorno evidenziato.
-6. **I miei task**: `/me` dalla sidebar. Le sezioni sono Scadute / Oggi / Questa settimana / Più avanti / Senza data con il contatore; il badge rosso in sidebar è il numero delle scadute. Cambia lo stato di un task in Done: sparisce dalla lista. Attiva "Considera Review come completato": spariscono i task in Review.
-7. **Mobile** (telefono vero): Kanban = una colonna alla volta, swipe orizzontale, tab delle colonne in alto; Timeline in sola lettura con zoom a settimana e scroll orizzontale; Calendario a lista settimanale; il dettaglio si apre a tutto schermo.
-8. **Rifiniture**: nella descrizione di un'issue il pulsante Link apre un popover (Indirizzo + Testo), non più la finestra del browser; un indirizzo `javascript:` viene rifiutato. In Tabella lo stato e la priorità si cambiano ancora con un clic sulla cella.
+## DoD M2
+Superata: verificata a mano in produzione sul progetto DEMO (Kanban in due browser, drag sul Gantt, calendario, I miei task).
 
 ## M2 — PR 3 (I miei task, Realtime, CI, rifiniture)
 - **I miei task** `/me` (`src/features/my-tasks/`; `/my-tasks` reindirizza): issue assegnate a me, non archiviate, non in categoria `done`, di tutti i progetti leggibili; sezioni Scadute / Oggi / Questa settimana (fino a domenica) / Più avanti / Senza data con contatore; riga compatta con chiave, titolo, progetto, stato e avanzamento modificabili, scadenza. Interruttore "Considera Review come completato" (spento di default, ricordato nel browser). Link in sidebar sopra i progetti con badge delle scadute. Logica pura in `buckets.ts` (6 test).
@@ -198,8 +216,10 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - (nulla)
 
 ## Bloccato / Escalation
-- Nessuna decisione [VINCOLANTE] modificata in autonomia. Nessun blocco aperto.
-- Il progetto Supabase (free tier) va in pausa dopo 7 giorni senza traffico: è successo a novembre. Il cron giornaliero della PR 3 di M3 lo terrà sveglio; fino ad allora, se `DATABASE_URL` non risponde, va riattivato dal dashboard.
+- **Coda email ogni 2 minuti e Vercel Hobby (2026-12-01)**. `docs/PROMPT_M3.md` §12 chiede di pianificarla con Vercel Cron in `vercel.json`. Sul piano Hobby i cron girano al massimo una volta al giorno e un'espressione più frequente **fa fallire il deploy** (documentazione Vercel, verificata). Non sapendo su che piano è il progetto, non l'ho messa in `vercel.json`: lì c'è solo il job giornaliero. La route `/api/cron/email` è pronta e provata; va deciso chi la chiama: **A** Supabase `pg_cron` + `pg_net` (gratis, ricetta in `docs/SETUP_M3.md` §5, provata in locale) oppure **B** Vercel Pro (una riga in `vercel.json`). Finché non si sceglie, le email partono una volta al giorno con il job delle 07:30. Nessuna decisione [VINCOLANTE] modificata: CLAUDE.md §5.4 nomina Vercel Cron per il job delle 07:30, che è su Vercel Cron.
+- Due scostamenti dalla lettera del prompt, motivati nelle ADR: Realtime dei commenti su un canale per issue invece che sul canale di progetto (ADR-010); template email senza il pacchetto `@react-email/components`, dismesso su npm (ADR-009).
+- Il progetto Supabase (free tier) va in pausa dopo 7 giorni senza traffico. Dal merge della PR 3 e dall'attivazione dei Cron Jobs il job giornaliero lo tiene sveglio.
+- Il repository sta su un disco esterno (F:) che durante la sessione si è scollegato per qualche secondo; nessun danno (`git fsck` pulito, tutto è su GitHub), ma conviene controllare cavo e risparmio energetico USB.
 
 ## Da fare a mano (Claudio)
 - Passi A–G di `docs/SETUP_SUPABASE_VERCEL.md`: progetto Supabase, client OAuth Google, provider Google, `pnpm db:migrate` + `pnpm db:seed`, Vercel, redirect URL, verifica DoD.
@@ -229,6 +249,8 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 ## Idee (Fase 2+, non implementare)
 - Filtri della tabella lato server (PostgREST) se un progetto supera qualche migliaio di issue (ADR-003).
 - Ribilanciamento dei rank con uno script se le chiavi diventassero lunghe (ADR-002).
+- Backup: ripristino da un export (oggi il file si scarica dal dashboard e si usa a mano); copia dei file allegati oltre ai metadati.
+- Email: risposta via email che diventa commento (fuori Fase 1, §5.6); annullamento dell'iscrizione con un clic dal piede dell'email.
 - Allegati: pulizia periodica degli oggetti caricati ma mai confermati (upload interrotto a metà, ADR-010).
 - Commenti: anteprima delle immagini direttamente nel testo (oggi sono link e chip).
 - Timeline: auto-scroll orizzontale mentre si trascina una barra vicino al bordo (oggi l'intervallo ha un margine e si ricalcola dopo il salvataggio).
@@ -238,5 +260,7 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - Eliminazione di una vista salvata con dialog shadcn invece di `window.confirm` (resto di M1).
 
 ## Prossimo passo
-- Claudio: aprire la PR 1 (`feat/m3-comments-attachments` → `main`) e la PR 2 (`feat/m3-notifications` → `feat/m3-comments-attachments`), guardare il job `e2e`. Dopo il merge, in due: una menzione in un commento e la campanella dell'altro; un PDF con anteprima; un file trascinato sul pannello.
-- Poi PR 3 (email Resend, cron, export, `docs/SETUP_M3.md`).
+- Claudio: aprire le tre PR (link in fondo al messaggio della sessione, oppure dalla pagina dei branch su GitHub), guardare la CI, merge 1 → 2 → 3.
+- Claudio: `docs/SETUP_M3.md` (Resend, cinque variabili su Vercel, Cron Jobs) e la scelta A/B dell'Escalation.
+- Claudio + Edoardo: checklist DoD M3 e le 6 verifiche.
+- Poi M4: import definitivo da Jira, cutover, pagina "Guida rapida".

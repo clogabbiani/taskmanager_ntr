@@ -18,3 +18,7 @@ Task manager del team NTR Biosensors (sostituisce Jira). Governance e decisioni:
    - In CI (job `e2e`) e, volendo, in locale: stack Supabase locale + login di test, senza Google ([ADR-007](docs/decisions/ADR-007-e2e-auth-bypass.md)). Serve Docker e la CLI Supabase: `supabase start`, poi `.env` con URL, anon key e `DATABASE_URL` stampati da `supabase status`, quindi `pnpm db:migrate && pnpm db:seed && pnpm db:seed:demo && pnpm e2e:user` e infine `E2E_AUTH_BYPASS=1 E2E_PROJECT_KEY=DEMO pnpm test:e2e` (con `E2E_USER_EMAIL` / `E2E_USER_PASSWORD` impostate). La route di login di test non esiste nei build di produzione. In CI gli E2E girano su un build compilato (`NODE_ENV=test next build`, poi `next start` e `E2E_BASE_URL`); in locale Playwright avvia `next dev`.
 9. Schema: modifica `src/db/schema.ts`, poi `pnpm db:generate`; SQL manuale con `pnpm drizzle-kit generate --custom`.
 10. Stringhe UI solo in `src/i18n/it.ts`.
+
+## Email, job pianificati e backup (M3)
+
+Variabili Vercel, dominio Resend, attivazione della coda email e prove: [docs/SETUP_M3.md](docs/SETUP_M3.md).

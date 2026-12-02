@@ -77,6 +77,9 @@ jobs:
       E2E_USER_EMAIL: e2e@ntrbiosensors.com
       # Password of a user that exists only in this job's database.
       E2E_USER_PASSWORD: e2e-local-stack-only
+      # A colleague, to check that a mention reaches someone else's bell.
+      E2E_USER2_EMAIL: e2e-collega@ntrbiosensors.com
+      E2E_USER2_PASSWORD: e2e-local-stack-only-2
       E2E_PORT: "3100"
     steps:
       - uses: actions/checkout@v4
@@ -121,7 +124,7 @@ jobs:
         timeout-minutes: 2
         run: pnpm db:migrate
 
-      - name: Seed (workspace, DEMO project, test user)
+      - name: Seed (workspace, DEMO project, test users)
         timeout-minutes: 2
         run: |
           pnpm db:seed

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { canWrite } from "@/features/auth/permissions";
 import { GlobalSearch } from "@/features/issues/components/global-search";
 import { QuickCreateDialog } from "@/features/issues/components/quick-create-dialog";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { it } from "@/i18n/it";
 import { useHotkey } from "@/lib/use-hotkey";
 import { cn } from "@/lib/utils";
@@ -107,6 +108,7 @@ export function AppShell({
                   </kbd>
                 </Button>
               ) : null}
+              <NotificationBell />
               <UserMenu member={member} />
             </div>
           </header>

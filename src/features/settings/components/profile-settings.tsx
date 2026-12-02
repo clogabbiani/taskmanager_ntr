@@ -6,13 +6,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/features/issues/components/bits";
 import { updateProfile } from "@/features/members/actions";
+import { NotificationPrefsForm } from "@/features/notifications/components/notification-prefs";
+import type { NotificationPrefs } from "@/features/notifications/model";
 import { it } from "@/i18n/it";
 import { useRunAction } from "./use-run-action";
 
 export function ProfileSettings({
   user,
+  prefs,
 }: {
   user: { display_name: string; email: string; avatar_url: string | null };
+  prefs: NotificationPrefs;
 }) {
   const { run, pending } = useRunAction();
   const [name, setName] = useState(user.display_name);
@@ -42,11 +46,14 @@ export function ProfileSettings({
           {it.settings.save}
         </Button>
       </form>
-      <section className="flex flex-col gap-1" aria-labelledby="profile-notifications">
-        <h2 id="profile-notifications" className="text-lg font-semibold">
-          {it.settings.profile.notifications}
-        </h2>
-        <p className="text-muted-foreground text-sm">{it.settings.profile.notificationsSoon}</p>
+      <section className="flex flex-col gap-4" aria-labelledby="profile-notifications">
+        <div className="flex flex-col gap-1">
+          <h2 id="profile-notifications" className="text-lg font-semibold">
+            {it.settings.profile.notifications}
+          </h2>
+          <p className="text-muted-foreground text-sm">{it.settings.profile.notificationsHint}</p>
+        </div>
+        <NotificationPrefsForm initial={prefs} />
       </section>
     </div>
   );

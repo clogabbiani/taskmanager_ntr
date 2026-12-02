@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Link2, MoreHorizontal, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Archive, ArchiveRestore, Bell, BellOff, Link2, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -27,8 +27,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useApp } from "@/components/app-shell/app-context";
 import { canAdmin, canArchive } from "@/features/auth/permissions";
+import { setFollowing } from "@/features/notifications/actions";
+import { fetchFollowing, notificationKeys } from "@/features/notifications/queries";
 import { t } from "@/i18n/format";
 import { it } from "@/i18n/it";
+import { useSupabase } from "@/lib/supabase/use-supabase";
 import { archiveIssue, deleteIssue, restoreIssue } from "../actions";
 import { invalidateIssues, toastError, unwrap } from "../hooks";
 import type { IssueRow } from "../model";
@@ -39,6 +42,21 @@ export function IssueMenu({ issue, issueKey, projectKey }: { issue: IssueRow; is
   const qc = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const supabase = useSupabase();
+
+  const { data: following = false } = useQuery({
+    queryKey: notificationKeys.following(issue.id),
+    queryFn: () => fetchFollowing(supabase, issue.id, member.id),
+  });
+  const follow = useMutation({
+    mutationFn: (next: boolean) => unwrap(setFollowing(issue.id, next)),
+    onMutate: (next) => qc.setQueryData(notificationKeys.following(issue.id), next),
+    onSuccess: ({ following: now }) => toast.success(now ? it.notifications.followed : it.notifications.unfollowed),
+    onError: (error, next) => {
+      qc.setQueryData(notificationKeys.following(issue.id), !next);
+      toastError(error);
+    },
+  });
 
   const archive = useMutation({
     mutationFn: () => unwrap(issue.archived_at ? restoreIssue(issue.id) : archiveIssue(issue.id)),
@@ -75,6 +93,10 @@ export function IssueMenu({ issue, issueKey, projectKey }: { issue: IssueRow; is
           <DropdownMenuItem onSelect={() => void copyLink()}>
             <Link2 />
             {it.issue.copyLink}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => follow.mutate(!following)}>
+            {following ? <BellOff /> : <Bell />}
+            {following ? it.notifications.unfollow : it.notifications.follow}
           </DropdownMenuItem>
           {canArchive(member.role, member.id, issue.created_by) ? (
             <DropdownMenuItem onSelect={() => archive.mutate()}>

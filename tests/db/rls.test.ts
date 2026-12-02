@@ -79,7 +79,7 @@ beforeAll(async () => {
 describe("schema bootstrap", () => {
   it("enables RLS on every public table", async () => {
     expect(await count(`SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity`)).toBe(0);
-    expect(await count(`SELECT 1 FROM pg_tables WHERE schemaname = 'public'`)).toBe(18);
+    expect(await count(`SELECT 1 FROM pg_tables WHERE schemaname = 'public'`)).toBe(19);
   });
 
   it("creates the four default statuses for a new project", async () => {

@@ -266,6 +266,24 @@ export const issueAssignees = pgTable(
   (t) => [primaryKey({ columns: [t.issue_id, t.user_id] }), index("issue_assignees_user_idx").on(t.user_id)],
 );
 
+/**
+ * Who follows an issue and gets its notifications (M3). Rows are added
+ * automatically (creator, assignees, commenters, mentioned people). `muted` is
+ * set by who unfollows: the row stays, so they are not added again.
+ */
+export const issueFollowers = pgTable(
+  "issue_followers",
+  {
+    issue_id: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    user_id: userRef("user_id").notNull(),
+    muted: boolean("muted").notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [primaryKey({ columns: [t.issue_id, t.user_id] }), index("issue_followers_user_idx").on(t.user_id)],
+);
+
 export const issueLabels = pgTable(
   "issue_labels",
   {

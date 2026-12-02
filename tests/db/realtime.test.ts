@@ -16,7 +16,7 @@ const published = async () =>
     )
   ).rows.map((r) => r.tablename);
 
-describe("realtime publication (0004, 0005)", () => {
+describe("realtime publication (0004, 0005, 0007)", () => {
   it("publishes the tables the project views listen to", async () => {
     expect(await published()).toEqual([
       "attachments",
@@ -24,6 +24,7 @@ describe("realtime publication (0004, 0005)", () => {
       "issue_assignees",
       "issue_labels",
       "issues",
+      "notifications",
       "statuses",
     ]);
   });
@@ -32,6 +33,6 @@ describe("realtime publication (0004, 0005)", () => {
     const statements = migrationStatements().filter((s) => s.includes("supabase_realtime"));
     expect(statements.length).toBeGreaterThan(0);
     for (const statement of statements) await db.exec(statement);
-    expect(await published()).toHaveLength(6);
+    expect(await published()).toHaveLength(7);
   });
 });

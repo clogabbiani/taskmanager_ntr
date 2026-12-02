@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { processEmailQueue } from "@/features/email/process-queue";
+import { emailEnabled } from "@/features/email/enabled";
+import { EMAIL_OFF, processEmailQueue } from "@/features/email/process-queue";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -16,6 +17,8 @@ export async function GET(request: NextRequest) {
   if (!isAuthorizedCron(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  // Emails are off until Phase 2 (EMAIL_ENABLED): answer without touching the database.
+  if (!emailEnabled()) return NextResponse.json(EMAIL_OFF, { headers: { "Cache-Control": "no-store" } });
   try {
     const report = await processEmailQueue(createAdminClient());
     return NextResponse.json(report, { headers: { "Cache-Control": "no-store" } });

@@ -633,6 +633,8 @@ export const it = {
       notifications: "Notifiche",
       notificationsHint:
         "Le notifiche compaiono sempre nella campanella. Qui scegli per quali ricevere anche un'email.",
+      notificationsInApp: "Le notifiche compaiono nella campanella in alto a destra.",
+      emailLater: "Le notifiche email arriveranno in futuro.",
       emailOnMention: "Quando vengo menzionato",
       emailOnMentionHint: "In un commento o nella descrizione di un'issue.",
       emailOnAssign: "Assegnazioni e scadenze",

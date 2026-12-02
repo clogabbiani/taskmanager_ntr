@@ -13,13 +13,13 @@ Aggiornato: 2026-12-02 (email rinviate alla Fase 2, branch `fix/email-flag`)
 - Con la variabile spenta: nessuna email e **nessuna chiamata a Resend**, anche con `RESEND_API_KEY` impostata e in produzione (test in `mailer.test.ts`); la coda non viene letta e `emailed_at` non viene toccato; `GET /api/cron/email` risponde `200` `{"status":"disabled","reason":"email_disabled"}` senza usare il database.
 - Il job giornaliero continua a generare le notifiche `due_soon` in-app, a fare il backup del lunedì e a interrogare il database ogni giorno (Supabase non va in pausa); non invia riepiloghi né email di scadenza (test in `process-queue.test.ts`).
 - Impostazioni → Profilo: interruttori email e riepilogo nascosti, con la riga "Le notifiche email arriveranno in futuro". Le righe di `notification_prefs` restano intatte.
-- Documenti: CLAUDE.md §5.4 e §5.6 (email → Fase 2) e una riga nel registro decisioni §11; `docs/SETUP_M3.md` diviso in "da fare ora" (due variabili: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`) e "solo quando si attivano le email" (Resend, `EMAIL_FROM`, `RESEND_API_KEY`, `pg_cron`, ora §6); ADR-009 con la revisione; `.env.example`.
+- Documenti: CLAUDE.md §5.4 e §5.6 (email → Fase 2), DoD di M3 in §9 senza "e riceve l'email", una riga nel registro decisioni §11; `docs/SETUP_M3.md` diviso in "da fare ora" (due variabili: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`) e "solo quando si attivano le email" (Resend, `EMAIL_FROM`, `RESEND_API_KEY`, `pg_cron`, ora §6); ADR-009 con la revisione; `.env.example`.
 - Verifiche: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `next build`. **Non rieseguiti in locale gli E2E** per questo branch (lo spec delle preferenze ora controlla la riga "arriveranno in futuro" quando le email sono spente): li esegue il job `e2e` della PR.
 
 ## DoD M3 — checklist per Claudio
 Prerequisiti: merge di `fix/email-flag`, deploy Vercel, Parte A di `docs/SETUP_M3.md` (`CRON_SECRET` e `SUPABASE_SERVICE_ROLE_KEY`, controllo dei Cron Jobs). Le migrazioni non vanno rilanciate: sono già sul DB reale.
 
-- [ ] "Menziono un collega: lui vede la campanella." (La parte "e riceve l'email" della DoD di CLAUDE.md §9 è rinviata alla Fase 2 con la decisione del 2026-12-02.)
+- [ ] "Menziono un collega: lui vede la campanella."
 - [ ] "Carico un PDF e lo apro in anteprima."
 - [ ] "La tab Attività mostra il cambio di stato."
 
@@ -225,7 +225,6 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - Nessun blocco aperto. Nessuna decisione [VINCOLANTE] modificata in autonomia.
 - **Sospesa**: l'escalation "coda email ogni 2 minuti e Vercel Hobby" del 2026-12-01. Con le email rinviate alla Fase 2 non serve nessun job ogni 2 minuti. Si riapre quando si attivano le email: Supabase `pg_cron` (gratis) oppure Vercel Pro, vedi `docs/SETUP_M3.md` §6 e ADR-009.
 - Due scostamenti dalla lettera del prompt M3, motivati nelle ADR: Realtime dei commenti su un canale per issue invece che sul canale di progetto (ADR-010); template email senza il pacchetto `@react-email/components`, dismesso su npm (ADR-009).
-- La DoD di M3 in CLAUDE.md §9 dice ancora "e riceve l'email": non l'ho toccata (la richiesta riguardava §5.4 e §5.6); la decisione del 2026-12-02 è registrata in §5.4, §5.6 e §11. Da allineare se vuoi.
 - Il repository sta su un disco esterno (F:) che il 2026-12-01 si è scollegato per qualche secondo; nessun danno, ma conviene controllare cavo e risparmio energetico USB.
 
 ## Da fare a mano (Claudio)

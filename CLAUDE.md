@@ -212,6 +212,22 @@ Ogni vista è filtrabile (progetto, stato, tipo, assegnatario, label, rischio, p
 ### 5.6 Esplicitamente fuori dalla Fase 1
 **Notifiche via email** (in uscita: Resend, digest; il codice è pronto e spento da `EMAIL_ENABLED`, vedi §5.4), GitHub, Google Calendar, email in ingresso, PWA/push, automazioni, time tracking, sprint, report/grafici, app nativa, inglese, multi-workspace in UI, commenti threaded, custom field definiti dall'utente.
 
+#### Fase 2 — candidati
+
+Raccolti durante la Fase 1 (da `STATUS.md` → Idee). **Senza priorità: le decide l'uso**, dopo quattro settimane di feedback dal cutover. Nessuno è pianificato.
+
+- **Notifiche via email**: codice pronto e spento da `EMAIL_ENABLED` (Resend, coda con ritardo, riepilogo giornaliero). Attivazione: Parte B di `docs/SETUP_M3.md`. Collegati: annullamento dell'iscrizione con un clic; risposta via email che diventa commento (email in ingresso).
+- **GitHub**: collegare commit e pull request alle issue tramite la chiave (`NBI-41`).
+- **Google Calendar**: scadenze nel calendario del team.
+- **PWA / notifiche push**: installazione su telefono e notifiche fuori dall'app.
+- **Automazioni**: regole del tipo "quando lo stato diventa Done, avanzamento 100%".
+- **Vercel Schedules** al posto dei due Cron Jobs: un solo job con fuso `Europe/Rome`. Oggi in beta, disponibile anche su Hobby (minimo 15 minuti).
+- **Piano Vercel Pro**: cron al minuto (coda email ogni 2 minuti senza `pg_cron`) e orari precisi. In alternativa gratuita: `pg_cron` di Supabase (`docs/SETUP_M3.md` §6).
+- **Dati**: ripristino da un export; copia dei file allegati nel backup oltre ai metadati; eliminazione definitiva di un progetto dalla UI (oggi da SQL Editor).
+- **Viste**: filtri della Tabella lato server oltre qualche migliaio di issue (ADR-003); auto-scroll orizzontale della Timeline durante il trascinamento; nel Calendario l'intervallo inizio–scadenza come barra su più giorni; nel Kanban spostare una card fra swimlane per cambiarne l'epic; canale Realtime dedicato per "I miei task".
+- **Commenti**: anteprima delle immagini direttamente nel testo.
+- **Manutenzione**: ribilanciamento dei rank se le chiavi diventassero lunghe (ADR-002); banner di benvenuto ricordato sul server invece che nel browser.
+
 ---
 
 ## 6. Requisiti non funzionali
@@ -275,13 +291,15 @@ Cutover: import → verifica a campione da parte di Claudio su 10 issue → Jira
 
 ## 9. Milestone Fase 1
 
-| M | Contenuto | Definition of done |
-|---|---|---|
-| **M0 Bootstrap** | Repo Next.js + Tailwind + shadcn, Drizzle + schema completo §3 con prima migrazione, RLS, Supabase Auth Google con allow-list, seed workspace + 4 utenti + progetto NBI con 4 stati, layout app (sidebar progetti, topbar), CI, deploy Vercel | Login con Google funziona in produzione per un'email in allow-list e viene rifiutato per una fuori; `pnpm test` verde; URL Vercel attivo |
-| **M1 Issue core** | CRUD issue, gerarchia, stati, priorità, label, assegnatari multipli, date, planned_days, progress, rischio, collaboratori esterni, link, archivia, pannello dettaglio con URL, ricerca globale, vista **Tabella** con filtri e viste salvate, Impostazioni (membri, label, progetti, stati) | Posso ricreare a mano 10 issue del vecchio Jira con tutti i loro campi usando solo la UI; tabella filtra e salva una vista |
-| **M2 Viste** | **Kanban** con DnD e raggruppamenti, **Timeline/Gantt**, **Calendario**, **I miei task**, responsive mobile, Realtime | Sposto una card su Kanban e la vedo muoversi in un secondo browser; trascino una barra sul Gantt e le date cambiano; il Gantt con 77 issue è fluido |
-| **M3 Collaborazione** | Commenti Tiptap + menzioni, allegati con anteprima, activity log, notifiche in-app, email Resend, preferenze, cron due_soon/digest | Menziono un collega: lui vede la campanella; carico un PDF e lo apro in anteprima; la tab Attività mostra il cambio di stato |
-| **M4 Migrazione e cutover** | `scripts/import-jira.ts` con dry-run e report, import NBI (PN non si importa), export CSV/JSON, backup settimanale, pagina "Guida rapida" | 77 issue NBI importate con start/due/progress/planned_days/risk corretti su 10 verificate a campione da Claudio; team usa TASKME, Jira in sola lettura |
+**Stato al 2026-12-03: M0–M4 chiuse. La Fase 1 è completa nel codice.** Restano le operazioni manuali del cutover (`docs/CUTOVER.md`) e la checklist finale di accettazione in cima a `STATUS.md`. Nessuna milestone successiva è pianificata: quattro settimane di raccolta feedback, poi si sceglie fra i candidati di §5.6.
+
+| M | Contenuto | Definition of done | Stato |
+|---|---|---|---|
+| **M0 Bootstrap** | Repo Next.js + Tailwind + shadcn, Drizzle + schema completo §3 con prima migrazione, RLS, Supabase Auth Google con allow-list, seed workspace + 4 utenti + progetto NBI con 4 stati, layout app (sidebar progetti, topbar), CI, deploy Vercel | Login con Google funziona in produzione per un'email in allow-list e viene rifiutato per una fuori; `pnpm test` verde; URL Vercel attivo | Chiusa |
+| **M1 Issue core** | CRUD issue, gerarchia, stati, priorità, label, assegnatari multipli, date, planned_days, progress, rischio, collaboratori esterni, link, archivia, pannello dettaglio con URL, ricerca globale, vista **Tabella** con filtri e viste salvate, Impostazioni (membri, label, progetti, stati) | Posso ricreare a mano 10 issue del vecchio Jira con tutti i loro campi usando solo la UI; tabella filtra e salva una vista | Chiusa |
+| **M2 Viste** | **Kanban** con DnD e raggruppamenti, **Timeline/Gantt**, **Calendario**, **I miei task**, responsive mobile, Realtime | Sposto una card su Kanban e la vedo muoversi in un secondo browser; trascino una barra sul Gantt e le date cambiano; il Gantt con 77 issue è fluido | Chiusa |
+| **M3 Collaborazione** | Commenti Tiptap + menzioni, allegati con anteprima, activity log, notifiche in-app, email Resend, preferenze, cron due_soon/digest | Menziono un collega: lui vede la campanella; carico un PDF e lo apro in anteprima; la tab Attività mostra il cambio di stato | Chiusa, senza email (Fase 2); verifiche manuali nella checklist finale |
+| **M4 Migrazione e cutover** | `scripts/import-jira.ts` con dry-run e report, import NBI (PN non si importa), export CSV/JSON, backup settimanale, pagina "Guida rapida" | 77 issue NBI importate con start/due/progress/planned_days/risk corretti su 10 verificate a campione da Claudio; team usa TASKME, Jira in sola lettura | Chiusa nel codice (2026-12-03); cutover da eseguire con `docs/CUTOVER.md` |
 
 Stima indicativa: M0 1 sessione, M1 2-3, M2 2-3, M3 2, M4 1. Il Gantt è il rischio tecnico maggiore: affrontarlo per primo in M2 e aprire subito la ADR sulla libreria.
 
@@ -311,6 +329,7 @@ Stima indicativa: M0 1 sessione, M1 2-3, M2 2-3, M3 2, M4 1. Il Gantt è il risc
 | 2026-10-29 | Collaboratori esterni come testo, non utenti | Fornitori e consulenti non accedono al tool; evita account fantasma |
 | 2026-10-29 | Progress epic calcolato, non editabile | Evita incoerenze tra padre e figli |
 | 2026-10-29 | Nessuna funzione QMS | Dichiarato esplicitamente fuori scopo dal team |
+| 2026-12-03 | Fase 1 chiusa; nessuna Fase 2 pianificata: quattro settimane di feedback, poi si sceglie fra i candidati di §5.6 | Le priorità le decide l'uso reale, non una lista scritta prima |
 | 2026-12-03 | PN non si importa: Edoardo ricrea a mano la sua unica issue | Una issue sola; evita token Jira e un secondo percorso di import |
 | 2026-12-03 | L'import si ferma se NBI contiene già issue (`--force` per procedere); le chiavi NBI-n restano quelle Jira | Mai sovrascrivere in silenzio lavoro fatto in TASKME |
 | 2026-12-03 | DEMO e TST si archiviano al cutover; hard delete a mano dopo 30 giorni | Reversibile finché il team non ha confermato il cutover |

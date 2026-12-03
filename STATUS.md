@@ -1,13 +1,56 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-12-03 (M4 PR 2 rifinitura, branch `feat/m4-polish`)
+Aggiornato: 2026-12-03 (M4 completa in tre PR: `feat/m4-import`, `feat/m4-polish`, `feat/m4-cutover`)
+
+## Checklist finale di accettazione (Claudio + Edoardo, dopo il merge e il cutover)
+Unisce le verifiche di M3 mai eseguite e quelle di M4. Prerequisiti: le tre PR di M4 mergiate con CI verde, deploy Vercel terminato, Parte A di `docs/SETUP_M3.md` fatta (`CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`), `docs/CUTOVER.md` eseguito fino al passo 7. Le verifiche 1–5 si fanno su una issue di prova creata in NBI (titolo "Prova accettazione"), da eliminare definitivamente alla fine.
+
+**Collaborazione (M3)**
+- [ ] **1. Menzione.** Claudio apre l'issue di prova e scrive un commento con `@Edo…`, sceglie Edoardo dall'elenco (frecce + Invio), invia con `Ctrl+Invio`. Nel commento il nome è un chip. Edoardo, con l'app aperta su un'altra pagina, vede il contatore della campanella passare a 1 **senza ricaricare**; apre la campanella, legge "Claudio Gabbiani ti ha menzionato in NBI-…", clicca: si apre l'issue e il contatore sparisce.
+- [ ] **2. Commento.** Edoardo risponde con un commento senza menzioni. Claudio lo vede comparire **senza ricaricare** e riceve la notifica "ha commentato". Edoardo modifica il proprio commento (compare "modificato") e poi lo elimina.
+- [ ] **3. Assegnazione e "Non seguire più".** Claudio assegna l'issue a Edoardo e cambia lo stato da To Do a In Progress: Edoardo riceve due notifiche distinte ("ti ha assegnato", "ha cambiato lo stato"). Poi Claudio, dal menu `…` dell'issue, sceglie "Non seguire più": al commento successivo di Edoardo non riceve nulla. La tab Attività mostra "ha cambiato Stato da To Do a In Progress", "ha commentato".
+- [ ] **4. Allegato PDF.** Claudio trascina un PDF sul pannello dell'issue: compare in "Allegati" con nome, dimensione, autore. Clic sul nome: **anteprima nel riquadro**; "Scarica" lo salva con il nome originale. Edoardo vede lo stesso allegato. Nella tab Attività: "ha allegato …". Dal telefono: "Scatta foto" apre la fotocamera.
+- [ ] **5. Scadenza (`due_soon`) la mattina dopo.** Edoardo ha l'issue di prova assegnata, non completata, con scadenza domani. **Il mattino dopo**, dopo le 07:30, trova in campanella "… scade entro 24 ore". Il lunedì successivo in Supabase → Storage → `backups` compare `ntr-biosensors/<data>.json`.
+- [ ] **6. Email spente.** In Impostazioni → Profilo → Notifiche non ci sono interruttori, solo la riga "Le notifiche email arriveranno in futuro". Dopo le prove sopra non è arrivata nessuna email a nessuno.
+
+**Migrazione (M4)**
+- [ ] **7. Campione dell'import.** `pnpm import:jira --project NBI --check` stampa "Campione: 10 su 10 ✓"; le 10 issue della tabella di `docs/CUTOVER.md` §3, aperte in produzione, mostrano gli stessi valori.
+- [ ] **8. Timeline di NBI.** `/p/NBI?v=timeline`: 12 epic, barre con le date vere colorate per rischio, linea "oggi", "Non pianificate" in fondo; trascinare una barra cambia le date nel pannello (poi rimetterla a posto). Scorre senza scatti.
+- [ ] **9. Kanban di NBI.** Quattro colonne; Review vuota ma presente, fra In Progress e Done.
+- [ ] **10. Guida rapida.** Menu dell'account → "Guida rapida": la pagina `/help` si legge bene anche dal telefono; le scorciatoie della tabella funzionano (provarne tre: `C`, `Ctrl+K`, `Alt+→` su una card del Kanban).
+- [ ] **11. Banner del primo accesso.** Al primo ingresso dopo il deploy compare "Benvenuto in TASKME. Leggi la guida rapida"; chiuso con la X non ricompare ricaricando.
+- [ ] **12. Vista salvata.** Salvare una vista, poi "Elimina vista": la conferma è una finestra dell'app (non del browser); Annulla la lascia, Elimina la toglie dalla barra laterale.
+- [ ] **13. DEMO e TST archiviati.** Non compaiono nella barra laterale né in "I miei task"; in Impostazioni → Progetti risultano "Archiviato".
+- [ ] **14. "I miei task" di ciascuno** mostra le proprie issue di NBI (anche per Marco e Nicola al loro primo accesso).
+
+Esito: quando tutte le voci sono spuntate la DoD di M3 e di M4 è superata e la Fase 1 è chiusa. Una voce che fallisce va scritta qui sotto con quello che si è visto.
 
 ## Stato
-- **M0, M1 e M2 chiuse**, mergiate e verificate a mano in produzione.
-- **M3 Collaborazione**: le tre PR sono mergiate su `main` (#10 commenti e allegati, #11 follower e notifiche in-app, #12 email, job, backup, export). Migrazioni `0005`–`0008` applicate al DB reale.
-- **Decisione 2026-12-02 (Claudio): le notifiche via email sono rinviate alla Fase 2.** In Fase 1 le notifiche sono solo in-app. Il codice email resta nel repo, spento dalla variabile `EMAIL_ENABLED` (default `false`). Branch `fix/email-flag` → `main`, da aprire come PR.
-- DoD di M3 da verificare a mano (checklist sotto), senza la parte email. `fix/email-flag` è mergiata (#13).
-- **M4 in corso**: PR 1 (import definitivo) pronta sul branch `feat/m4-import`; seguono PR 2 (rifiniture, guida rapida) e PR 3 (cutover).
+- **Fase 1: M0–M3 chiuse e in produzione; M4 completa nel codice**, in tre PR da mergiare nell'ordine `feat/m4-import` → `feat/m4-polish` → `feat/m4-cutover` (ognuna parte dalla precedente).
+- **Il cutover non è ancora stato eseguito**: lo esegue Claudio con `docs/CUTOVER.md`. L'import con `--apply` sul DB reale non è stato lanciato.
+- Notifiche via email rinviate alla Fase 2 (decisione 2026-12-02): codice presente, spento da `EMAIL_ENABLED`.
+
+## Prossimo passo
+- **Nessuno pianificato; raccolta feedback per 4 settimane.** Le idee raccolte sono in CLAUDE.md §5.6, "Fase 2 — candidati".
+- Prima, a mano (Claudio): aprire e mergiare le tre PR guardando la CI, poi `docs/CUTOVER.md`, poi la checklist qui sopra con Edoardo.
+
+## Da fare a mano prima del cutover (Claudio)
+1. Aprire le tre PR dai link (non c'è `gh` su questa macchina) e mergiarle in ordine, con i job `verify` ed `e2e` verdi:
+   - https://github.com/clogabbiani/taskmanager_ntr/pull/new/feat/m4-import
+   - https://github.com/clogabbiani/taskmanager_ntr/pull/new/feat/m4-polish (base: `feat/m4-import`, oppure `main` dopo il merge della prima)
+   - https://github.com/clogabbiani/taskmanager_ntr/pull/new/feat/m4-cutover
+2. **Note UI** di Claudio ed Edoardo: non ricevute (vedi M4 PR 2). Se ce ne sono, vanno fatte prima del cutover o annotate per la Fase 2.
+3. Eliminare definitivamente la issue di prova `NBI-1` archiviata (passo 0 del runbook): senza, l'import si rifiuta.
+4. Confermare le email di Marco Brunengo e Nicola Ferrante in `migration/user_mapping.json` e che "Marco" = "Merk" (CLAUDE.md §10, Q2).
+5. Liberare spazio sul disco C: (circa 0,25 GB liberi).
+
+## M4 — PR 3 (cutover, branch `feat/m4-cutover`)
+- **`docs/CUTOVER.md`**: runbook in 10 passi (0–9) con comandi e clic esatti, tabella dei valori attesi per le 10 issue del campione, misura dei tempi di caricamento, cosa fare se qualcosa va storto (rifiuto, errore a metà, campione con ✗, rifare da zero).
+- **Verificato per il runbook**: le istruzioni SQL dei passi "eliminare DEMO e TST" e "rifare l'import da zero" sono lette dal file ed eseguite su PGlite con le migrazioni vere (`tests/db/cutover.test.ts`): cancellano progetto, issue, commenti, attività e allegati, non toccano NBI, non cancellano un progetto non archiviato. **Jira controllato il 2026-12-03** (sola lettura): NBI ha 77 issue, nessuna creata o modificata dopo il 29 ottobre, data dell'export: l'export è aggiornato.
+- **Non verificato**: i passi su Jira (non so se il piano gratuito permette di cambiare i ruoli del progetto: il runbook dà l'alternativa); i passi su Vercel e Supabase; l'app non ha un pulsante per eliminare un progetto, per questo il passo 9 usa l'SQL Editor.
+- **Chiusura Fase 1** nei documenti: CLAUDE.md §9 con lo stato delle milestone, §5.6 con "Fase 2 — candidati" (da "Idee" di questo file, che resta come storico).
+- Guida rapida: corretta la riga sulla priorità ("da Minima a Massima", come nell'app).
+- Verifiche: `pnpm lint`, `pnpm typecheck`, test (460 Vitest con `--maxWorkers=3`), `next build` senza avvisi. E2E non eseguiti in locale (vedi PR 2).
 
 ## M4 — PR 1 (import definitivo)
 - **`pnpm import:jira --project NBI`** (`scripts/import-jira.ts`, logica in `scripts/lib/jira-import.ts`, ADR-011): riusa `jira-parser.ts` e `applyImport` di M2. Dry-run di default (transazione di sola lettura) con report a terminale e in `migration/reports/import-<data>.md` (cartella ignorata da git): issue per tipo e stato, campi letti, ogni nome Jira e cosa diventa (utente o collaboratore esterno), utenti attivi / in attesa, etichette presenti o da creare, date delle epic, descrizioni residue, avvisi. `--apply` scrive in una transazione sola, `--check` rilegge solo il campione, `--force` procede anche su un progetto non vuoto.
@@ -57,21 +100,6 @@ Aggiornato: 2026-12-03 (M4 PR 2 rifinitura, branch `feat/m4-polish`)
 - Impostazioni → Profilo: interruttori email e riepilogo nascosti, con la riga "Le notifiche email arriveranno in futuro". Le righe di `notification_prefs` restano intatte.
 - Documenti: CLAUDE.md §5.4 e §5.6 (email → Fase 2), DoD di M3 in §9 senza "e riceve l'email", una riga nel registro decisioni §11; `docs/SETUP_M3.md` diviso in "da fare ora" (due variabili: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`) e "solo quando si attivano le email" (Resend, `EMAIL_FROM`, `RESEND_API_KEY`, `pg_cron`, ora §6); ADR-009 con la revisione; `.env.example`.
 - Verifiche: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `next build`. **Non rieseguiti in locale gli E2E** per questo branch (lo spec delle preferenze ora controlla la riga "arriveranno in futuro" quando le email sono spente): li esegue il job `e2e` della PR.
-
-## DoD M3 — checklist per Claudio
-Prerequisiti: merge di `fix/email-flag`, deploy Vercel, Parte A di `docs/SETUP_M3.md` (`CRON_SECRET` e `SUPABASE_SERVICE_ROLE_KEY`, controllo dei Cron Jobs). Le migrazioni non vanno rilanciate: sono già sul DB reale.
-
-- [ ] "Menziono un collega: lui vede la campanella."
-- [ ] "Carico un PDF e lo apro in anteprima."
-- [ ] "La tab Attività mostra il cambio di stato."
-
-### 6 verifiche manuali in due (Claudio + Edoardo), sul progetto DEMO
-1. **Menzione**: Claudio apre un'issue di DEMO e scrive un commento con `@Edo…`, sceglie Edoardo dall'elenco (frecce + Invio), invia con `Ctrl+Invio`. Nel commento il nome è un chip. Edoardo, con l'app aperta su un'altra pagina, vede il contatore della campanella passare a 1 **senza ricaricare**; apre la campanella, legge "Claudio Gabbiani ti ha menzionato in DEMO-…", clicca: si apre l'issue e il contatore sparisce.
-2. **Commento**: Edoardo risponde con un commento senza menzioni. Claudio (che segue l'issue perché ha commentato) vede comparire il commento **senza ricaricare** e riceve la notifica "ha commentato". Edoardo modifica il proprio commento (compare "modificato") e poi lo elimina; Claudio, come admin, può eliminare un commento di Edoardo, Edoardo non può eliminare quelli di Claudio. Dal menu `…` dell'issue Claudio sceglie "Non seguire più": al commento successivo di Edoardo non riceve nulla.
-3. **Allegato PDF**: Claudio trascina un PDF sul pannello dell'issue: compare in "Allegati" con nome, dimensione, autore. Clic sul nome: anteprima nel riquadro; "Scarica" lo salva con il nome originale. Edoardo vede lo stesso allegato; può eliminarlo solo chi l'ha caricato o un admin (Edoardo è admin: per la controprova serve un membro semplice). Incollare uno screenshot nell'editor di un commento: parte l'upload e nel testo compare il link. Dal telefono: "Scatta foto" apre la fotocamera. Nella tab Attività: "ha allegato …".
-4. **Notifica in-app e Attività**: Claudio assegna l'issue a Edoardo e cambia lo stato da To Do a In Progress. Edoardo riceve due notifiche distinte ("ti ha assegnato", "ha cambiato lo stato"). La tab Attività dell'issue mostra "ha cambiato Stato da To Do a In Progress", "ha commentato", "ha allegato". In `/notifications` il filtro "Non lette" si svuota dopo "Segna tutte come lette".
-5. **Email spente**: in Impostazioni → Profilo → Notifiche non ci sono interruttori, solo la riga "Le notifiche email arriveranno in futuro". Dopo una menzione non arriva nessuna email a nessuno. Con il comando della guida, `/api/cron/email` risponde `{"status":"disabled","reason":"email_disabled"}`.
-6. **Scadenze e backup** (dopo la Parte A di `docs/SETUP_M3.md`): Edoardo ha un'issue aperta assegnata con scadenza domani. Il mattino dopo (o subito, con il comando `force=1&backup=1` della guida) trova in campanella "… scade entro 24 ore". In Supabase → Storage → `backups` compare `ntr-biosensors/<data>.json`; il lunedì se ne aggiunge uno da solo.
 
 ## M3 — PR 3 (email, job pianificati, export)
 > Le email descritte qui sotto esistono nel codice ma sono **spente** (`EMAIL_ENABLED`, vedi sopra): si attiveranno in Fase 2.
@@ -293,9 +321,11 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - ~~Q1 dominio Workspace~~ — **risolta**: `ntrbiosensors.com`.
 - Q2 — parziale: Claudio e Edoardo risolti; mancano le email di Merk e Nicola (il seed li salta e lo segnala; con il dominio in allow-list potranno comunque entrare, ma come `member` finché non si rilancia il seed con le email o li si promuove); "Marco" = Merk ancora da confermare. In locale `migration/user_mapping.json` ha modifiche non committate di Claudio (Marco Brunengo, Nicola): non toccate.
 - Q3 dominio app e mittente Resend — placeholder: URL Vercel di default, `onboarding@resend.dev`.
-- Q4 progetti aggiuntivi al cutover — solo NBI e PN.
+- Q4 progetti aggiuntivi al cutover — solo NBI e PN (PN non importato: Edoardo ricrea la sua issue).
 
 ## Idee (Fase 2+, non implementare)
+> Riportate in CLAUDE.md §5.6 "Fase 2 — candidati" alla chiusura della Fase 1 (2026-12-03). Nuove idee: aggiungerle qui.
+- Eliminazione definitiva di un progetto dalla UI (oggi solo da SQL Editor, `docs/CUTOVER.md` passo 9).
 - Filtri della tabella lato server (PostgREST) se un progetto supera qualche migliaio di issue (ADR-003).
 - Ribilanciamento dei rank con uno script se le chiavi diventassero lunghe (ADR-002).
 - Backup: ripristino da un export (oggi il file si scarica dal dashboard e si usa a mano); copia dei file allegati oltre ai metadati.
@@ -308,9 +338,3 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - Calendario: mostrare anche l'intervallo inizio–scadenza come barra su più giorni.
 - **Vercel Schedules** al posto dei due Cron Jobs (un solo job con fuso `Europe/Rome`): quando esce dalla beta. Vedi M4 PR 2.
 - Banner di benvenuto ricordato sul server (oggi nel browser, per utente).
-
-## Prossimo passo
-- Claudio: aprire la PR `fix/email-flag` → `main`, guardare la CI, merge.
-- Claudio: Parte A di `docs/SETUP_M3.md` (`CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, redeploy, controllo dei Cron Jobs).
-- Claudio + Edoardo: checklist DoD M3 e le 6 verifiche.
-- Poi M4: import definitivo da Jira, cutover, pagina "Guida rapida".

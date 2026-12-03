@@ -715,7 +715,7 @@ export const it = {
           "Giorni pianificati: la durata prevista del lavoro, in giorni.",
           "Avanzamento: da 0 a 100%. Riempie la barra nella Timeline.",
           "Rischio: nessuno, basso, medio, alto. Dà il colore alla barra nella Timeline.",
-          "Priorità: da molto bassa a molto alta.",
+          "Priorità: da Minima a Massima.",
           "Etichette: colorate, scelte fra quelle esistenti. Le nuove le creano gli amministratori.",
           "Collaboratori esterni: nomi liberi di fornitori e consulenti che non accedono a TASKME (ICAPE, Milella, Florian…). Mentre scrivi vengono proposti i nomi già usati.",
           "Collegamenti: un'issue può essere correlata a un'altra, bloccarla o esserne bloccata. Un'issue bloccata mostra il lucchetto.",

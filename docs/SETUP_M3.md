@@ -63,6 +63,8 @@ Sostituisci `<app>` con l'indirizzo dell'app e `<segreto>` con `CRON_SECRET`.
 
 ```bash
 curl -s -H "Authorization: Bearer <segreto>" "https://<app>/api/cron/daily?force=1&backup=1"
+# con anche la pulizia settimanale degli upload mai confermati (di norma il lunedì):
+curl -s -H "Authorization: Bearer <segreto>" "https://<app>/api/cron/daily?force=1&cleanup=1"
 ```
 
 Risposta attesa (con le email spente):
@@ -73,6 +75,7 @@ Risposta attesa (con le email spente):
   "dueSoon": { "ok": true, "issues": 1, "notifications": 1 },
   "digest": { "ok": true, "recipients": 0, "sent": 0, "skipped": "email_disabled" },
   "backup": { "ok": true, "ran": true, "files": ["ntr-biosensors/2026-12-02.json"], "pruned": [] },
+  "cleanup": { "ok": true, "ran": false, "checked": 0, "removed": [] },
   "emailQueue": { "ok": true, "report": { "status": "disabled", "reason": "email_disabled" } }
 }
 ```

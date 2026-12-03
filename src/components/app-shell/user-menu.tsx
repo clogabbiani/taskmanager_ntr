@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { CircleHelp, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
 import type { CurrentMember } from "@/features/auth/session";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -48,6 +48,12 @@ export function UserMenu({ member }: { member: CurrentMember }) {
           <Link href="/settings/profile">
             <UserRound aria-hidden="true" />
             {it.nav.profile}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/help">
+            <CircleHelp aria-hidden="true" />
+            {it.help.menuLink}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSub>

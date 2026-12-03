@@ -158,6 +158,16 @@ describe("layout", () => {
     expect(layout).toEqual({ todo: ["S1@todo", "T1@todo", "T2@todo"], doing: [] });
   });
 
+  it("keeps a status without issues as an empty column, in its position (Review after the Jira import)", () => {
+    const statuses = { ...source, statuses: [{ id: "todo" }, { id: "doing" }, { id: "review" }, { id: "done" }] };
+    const columns = columnIds("status", statuses);
+    const done = issue({ id: "T9", status_id: "done", rank: "d" });
+    const layout = buildLayout([...cards, done], "status", columns, byId, null);
+    expect(Object.keys(layout)).toEqual(["todo", "doing", "review", "done"]);
+    expect(layout.review).toEqual([]);
+    expect(layout.done).toEqual(["T9@done"]);
+  });
+
   it("repeats a card in every column of a multi-value grouping", () => {
     const layout = buildLayout(cards, "assignee", ["anna", "bruno", NONE], byId, null);
     expect(layout.anna).toEqual(["T1@anna"]);

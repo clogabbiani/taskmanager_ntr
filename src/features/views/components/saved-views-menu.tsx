@@ -5,6 +5,16 @@ import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Check, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -63,6 +73,7 @@ export function SavedViewsMenu({
   const [dialog, setDialog] = useState(false);
   const [name, setName] = useState("");
   const [shared, setShared] = useState(false);
+  const [toDelete, setToDelete] = useState<SavedView | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: savedViewsKey(member.workspaceId) });
 
   // A link with only ?view=<id> (sidebar) loads that view's filters, sort, columns and settings.
@@ -105,6 +116,7 @@ export function SavedViewsMenu({
       if (v.id === state.viewId) state.applyView(null);
     },
     onError: toastError,
+    onSettled: () => setToDelete(null),
   });
 
   const editable = (v: SavedView) => canEditView(member.role, member.id, v);
@@ -149,12 +161,7 @@ export function SavedViewsMenu({
             {current ? it.views.saveAs : it.views.save}
           </DropdownMenuItem>
           {current && editable(current) ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => {
-                if (window.confirm(t(it.views.deleteConfirm, { name: current.name }))) remove.mutate(current);
-              }}
-            >
+            <DropdownMenuItem variant="destructive" onSelect={() => setToDelete(current)}>
               <Trash2 />
               {it.views.delete}
             </DropdownMenuItem>
@@ -192,6 +199,30 @@ export function SavedViewsMenu({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(toDelete)} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t(it.views.deleteConfirm, { name: toDelete?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toDelete?.is_shared ? it.views.deleteSharedBody : it.views.deleteBody}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{it.issue.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (toDelete) remove.mutate(toDelete);
+              }}
+            >
+              {it.views.delete}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

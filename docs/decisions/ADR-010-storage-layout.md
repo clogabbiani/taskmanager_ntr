@@ -42,7 +42,7 @@ Nessuna di queste operazioni richiede la service role key: signed upload URL, si
 2. Il browser invia il file direttamente a Storage con quella URL (il file non passa da Vercel, che ha un limite di 4,5 MB sul corpo delle richieste).
 3. `confirmUpload` (server action): rilegge da Storage dimensione e tipo reali (non si fida del browser), controlla che il percorso sia dell'issue e del workspace dell'utente, scrive la riga `attachments` e l'attività `attached`. Se qualcosa non torna, rimuove l'oggetto.
 
-Un upload interrotto fra il passo 2 e il 3 lascia un oggetto senza riga: non è visibile nell'app, chi l'ha caricato può rimuoverlo e non occupa quota in modo significativo. La pulizia periodica degli orfani è annotata fra le Idee.
+Un upload interrotto fra il passo 2 e il 3 lascia un oggetto senza riga: non è visibile nell'app, chi l'ha caricato può rimuoverlo e non occupa quota in modo significativo. Dal 2026-12-03 (M4) il job del lunedì rimuove gli oggetti senza riga più vecchi di 24 ore (`src/features/cron/orphan-uploads.ts`).
 
 ### 5. Allegati dei commenti
 

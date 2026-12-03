@@ -7,6 +7,7 @@ import type { CurrentMember } from "@/features/auth/session";
 import type { ProjectSummary } from "@/features/projects/queries";
 import { Button } from "@/components/ui/button";
 import { canWrite } from "@/features/auth/permissions";
+import { WelcomeBanner } from "@/features/help/welcome-banner";
 import { GlobalSearch } from "@/features/issues/components/global-search";
 import { QuickCreateDialog } from "@/features/issues/components/quick-create-dialog";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
@@ -113,7 +114,10 @@ export function AppShell({
             </div>
           </header>
 
-          <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+          <main className="min-w-0 flex-1 p-4 md:p-6">
+            <WelcomeBanner userId={member.id} />
+            {children}
+          </main>
         </div>
       </div>
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />

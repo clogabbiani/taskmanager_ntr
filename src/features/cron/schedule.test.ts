@@ -1,4 +1,6 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { claimDailyRun } from "./daily";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { addDays, backupsToPrune, digestSince, dueSoonDates, isBackupDay, isDailyHour, romeTime } from "./schedule";
 
@@ -35,6 +37,43 @@ describe("daily run: two UTC triggers, one Rome hour", () => {
     expect(isDailyHour(new Date("2026-03-29T06:30:00Z"))).toBe(false);
     expect(isDailyHour(new Date("2026-10-25T05:30:00Z"))).toBe(false);
     expect(isDailyHour(new Date("2026-10-25T06:30:00Z"))).toBe(true);
+  });
+});
+
+describe("the two Vercel crons exclude each other (vercel.json: 05:30 and 06:30 UTC)", () => {
+  it("exactly one of the two triggers runs, every day of 2026 and 2027, wherever in its hour it fires", () => {
+    // Vercel Hobby may fire a cron at any minute of the scheduled hour.
+    for (const minute of [0, 30, 59]) {
+      for (let day = Date.UTC(2026, 0, 1); day < Date.UTC(2028, 0, 1); day += 86_400_000) {
+        const summerTrigger = isDailyHour(new Date(day + (5 * 60 + minute) * 60_000));
+        const winterTrigger = isDailyHour(new Date(day + (6 * 60 + minute) * 60_000));
+        expect([new Date(day).toISOString().slice(0, 10), minute, summerTrigger !== winterTrigger]).toEqual([
+          new Date(day).toISOString().slice(0, 10),
+          minute,
+          true,
+        ]);
+      }
+    }
+  });
+
+  it("a second run on the same day is refused by the marker in Storage", async () => {
+    const stored = new Set<string>();
+    const admin = {
+      storage: {
+        from: () => ({
+          // Like Supabase Storage with upsert: false: the second upload of a path fails.
+          async upload(path: string, _body: string, options: { upsert: boolean }) {
+            if (stored.has(path) && !options.upsert)
+              return { data: null, error: { message: "The resource already exists" } };
+            stored.add(path);
+            return { data: { path }, error: null };
+          },
+        }),
+      },
+    } as unknown as SupabaseClient;
+    expect(await claimDailyRun(admin, "2026-12-07")).toBe(true);
+    expect(await claimDailyRun(admin, "2026-12-07")).toBe(false);
+    expect(await claimDailyRun(admin, "2026-12-08")).toBe(true);
   });
 });
 

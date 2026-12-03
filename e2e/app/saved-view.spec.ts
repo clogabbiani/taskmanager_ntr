@@ -26,4 +26,18 @@ test("save a filtered table view and reopen it", async ({ page }) => {
   await page.getByRole("link", { name: viewName }).click();
   await expect(page.getByRole("textbox", { name: it.filters.fields.q })).toHaveValue(title);
   await expect(page.getByRole("row", { name: new RegExp(`${PROJECT}-\\d+`) })).toHaveCount(1);
+
+  // Deleting asks in an app dialog (no browser confirm): cancel keeps the view, confirm removes it.
+  await page.getByRole("button", { name: viewName }).click();
+  await page.getByRole("menuitem", { name: it.views.delete }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText(viewName);
+  await dialog.getByRole("button", { name: it.issue.cancel }).click();
+  await expect(page.getByRole("link", { name: viewName })).toBeVisible();
+
+  await page.getByRole("button", { name: viewName }).click();
+  await page.getByRole("menuitem", { name: it.views.delete }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: it.views.delete }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: viewName })).toHaveCount(0);
 });

@@ -8,6 +8,7 @@ import { processEmailQueue, type QueueReport } from "@/features/email/process-qu
 import { renderDigestEmail } from "@/features/email/render";
 import { buildWorkspaceExport } from "@/features/export/workspace-export";
 import { appUrl } from "@/lib/server-env";
+import { cleanOrphanUploads, type CleanupResult } from "./orphan-uploads";
 import { backupsToPrune, digestSince, dueSoonDates, isBackupDay, romeTime } from "./schedule";
 
 export const BACKUPS_BUCKET = "backups";
@@ -19,6 +20,8 @@ export type DailyReport = {
   dueSoon: StepResult<{ issues: number; notifications: number }>;
   digest: StepResult<{ recipients: number; sent: number; skipped?: string }>;
   backup: StepResult<{ ran: boolean; files: string[]; pruned: string[] }>;
+  /** Weekly removal of uploads that never got their `attachments` row. */
+  cleanup: StepResult<CleanupResult>;
   emailQueue: StepResult<{ report: QueueReport }>;
 };
 
@@ -129,20 +132,21 @@ async function weeklyBackup(admin: SupabaseClient, now: Date, force: boolean) {
 }
 
 /**
- * The daily job (07:30 Europe/Rome): deadlines, digests, weekly export, and a
- * pass of the email queue. Its queries are also what keeps a free Supabase
+ * The daily job (07:30 Europe/Rome): deadlines, digests, weekly export, weekly
+ * cleanup of orphan uploads, and a pass of the email queue. Its queries are also what keeps a free Supabase
  * project from being paused for inactivity.
  */
 export async function runDaily(
   admin: SupabaseClient,
   now: Date = new Date(),
-  options: { forceBackup?: boolean } = {},
+  options: { forceBackup?: boolean; forceCleanup?: boolean } = {},
 ): Promise<DailyReport> {
   const dueSoon = await step(() => notifyDueSoon(admin, now));
   const digest = await step(() => sendDigests(admin, now));
   const backup = await step(() => weeklyBackup(admin, now, options.forceBackup ?? false));
+  const cleanup = await step(() => cleanOrphanUploads(admin, now, options.forceCleanup ?? false));
   const emailQueue = await step(async () => ({ report: await processEmailQueue(admin, now) }));
-  return { date: romeTime(now).date, dueSoon, digest, backup, emailQueue };
+  return { date: romeTime(now).date, dueSoon, digest, backup, cleanup, emailQueue };
 }
 
 /**

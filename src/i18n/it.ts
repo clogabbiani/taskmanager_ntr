@@ -530,6 +530,8 @@ export const it = {
     deleted: "Vista eliminata",
     delete: "Elimina vista",
     deleteConfirm: "Eliminare la vista «{name}»?",
+    deleteBody: "La vista viene eliminata; le issue non cambiano.",
+    deleteSharedBody: "La vista è condivisa: sparirà per tutto il team. Le issue non cambiano.",
     current: "Vista: {name}",
     reset: "Vista predefinita",
     none: "Nessuna vista salvata.",
@@ -667,6 +669,177 @@ export const it = {
   },
   realtime: {
     offline: "Aggiornamenti in tempo reale non disponibili: ricarica per vedere le ultime modifiche.",
+  },
+  help: {
+    title: "Guida rapida",
+    intro:
+      "TASKME sostituisce Jira per il team NTR Biosensors. Questa pagina spiega in pochi minuti come si usa. La trovi sempre nel menu del tuo account, in alto a destra.",
+    toc: "In questa pagina",
+    menuLink: "Guida rapida",
+    welcome: {
+      title: "Benvenuto in TASKME.",
+      link: "Leggi la guida rapida",
+      dismiss: "Chiudi il messaggio di benvenuto",
+    },
+    sections: [
+      {
+        id: "creare",
+        title: "Creare un'issue",
+        paragraphs: [
+          "Premi C da qualunque pagina (fuori dai campi di testo) oppure il pulsante Nuova in alto. Bastano titolo, progetto e tipo: con Invio l'issue viene creata e si apre il suo pannello di dettaglio, dove compili il resto.",
+          "Nel pannello ogni campo si salva da solo appena lo cambi: non c'è un pulsante Salva. Il pannello ha un indirizzo stabile (per esempio /p/NBI/issues/NBI-42) che puoi copiare dal menu … e incollare in una email o in una chat.",
+        ],
+        items: [
+          "Nel Kanban il + in fondo a una colonna crea l'issue già in quello stato.",
+          "Nel Calendario un clic su un giorno vuoto crea l'issue con quella scadenza.",
+          "Per ritrovare un'issue: Ctrl+K (Cmd+K su Mac) cerca per chiave, titolo, descrizione e commenti.",
+        ],
+      },
+      {
+        id: "gerarchia",
+        title: "Epic, task e sottoattività",
+        paragraphs: [
+          "I livelli sono tre e fissi. Un'epic è un grande blocco di lavoro (Firmware, App, PCB…). Un task è un'attività concreta e di solito appartiene a un'epic. Una sottoattività è un pezzo di un task.",
+          "Nel dettaglio di un'epic o di un task trovi l'elenco dei figli: da lì ne crei di nuovi e li riordini trascinandoli. L'avanzamento di un'epic non si scrive a mano: è calcolato dai suoi task, pesati per i giorni pianificati.",
+        ],
+        items: [],
+      },
+      {
+        id: "campi",
+        title: "I campi di un'issue",
+        paragraphs: ["Oltre a titolo e descrizione, ogni issue ha questi campi."],
+        items: [
+          "Stato: To Do, In Progress, Review, Done. Si passa da qualunque stato a qualunque altro.",
+          "Assegnatari: anche più di una persona.",
+          "Inizio e Scadenza: sono le date della barra nella Timeline. La scadenza diventa rossa quando è passata e l'issue non è completata.",
+          "Giorni pianificati: la durata prevista del lavoro, in giorni.",
+          "Avanzamento: da 0 a 100%. Riempie la barra nella Timeline.",
+          "Rischio: nessuno, basso, medio, alto. Dà il colore alla barra nella Timeline.",
+          "Priorità: da molto bassa a molto alta.",
+          "Etichette: colorate, scelte fra quelle esistenti. Le nuove le creano gli amministratori.",
+          "Collaboratori esterni: nomi liberi di fornitori e consulenti che non accedono a TASKME (ICAPE, Milella, Florian…). Mentre scrivi vengono proposti i nomi già usati.",
+          "Collegamenti: un'issue può essere correlata a un'altra, bloccarla o esserne bloccata. Un'issue bloccata mostra il lucchetto.",
+        ],
+      },
+      {
+        id: "viste",
+        title: "Le quattro viste e quando usarle",
+        paragraphs: [
+          "Ogni progetto si guarda in quattro modi, dalle schede in alto. I filtri (stato, tipo, assegnatario, etichetta, rischio, priorità, date, epic, testo) sono gli stessi in tutte le viste.",
+        ],
+        items: [
+          "Tabella: l'elenco completo. Per cercare, ordinare su più colonne (Maiusc+clic sull'intestazione), modificare in cella e cambiare molte issue insieme con la selezione multipla.",
+          "Kanban: per il lavoro di tutti i giorni. Trascini una card da una colonna all'altra per cambiarne lo stato; puoi raggruppare anche per assegnatario, epic, etichetta, priorità o rischio.",
+          "Timeline: per pianificare. Ogni issue è una barra da inizio a scadenza: la trascini per spostarla, tiri i bordi per cambiare le date. Le issue senza date stanno in fondo, in «Non pianificate»: trascina la maniglia sulla timeline per dar loro le date.",
+          "Calendario: per le scadenze, a mese o a settimana. Trascini un'issue su un altro giorno per cambiare la scadenza.",
+        ],
+        note: "Dal telefono il Kanban mostra una colonna alla volta (scorri di lato) e la Timeline è in sola lettura.",
+      },
+      {
+        id: "miei-task",
+        title: "I miei task",
+        paragraphs: [
+          "La prima voce della barra laterale raccoglie tutte le issue assegnate a te e non ancora completate, di tutti i progetti, divise per scadenza: Scadute, Oggi, Questa settimana, Più avanti, Senza data. Stato e avanzamento si cambiano direttamente dalla riga. Il numero accanto alla voce indica quante sono scadute.",
+        ],
+        items: [],
+      },
+      {
+        id: "commenti",
+        title: "Commenti e menzioni",
+        paragraphs: [
+          "I commenti stanno sotto la descrizione, dal più vecchio al più recente. Ctrl+Invio invia. I tuoi commenti puoi modificarli ed eliminarli.",
+          "Scrivi @ e le prime lettere di un nome per menzionare un collega: riceve una notifica e da quel momento segue l'issue. Le menzioni funzionano anche nella descrizione.",
+        ],
+        items: [],
+      },
+      {
+        id: "allegati",
+        title: "Allegati",
+        paragraphs: [
+          "Trascina un file sul pannello dell'issue oppure dentro un commento. Il limite è 25 MB per file. Immagini e PDF si aprono in anteprima con un clic; gli altri file si scaricano.",
+        ],
+        items: [
+          "Uno screenshot si può incollare direttamente mentre scrivi un commento.",
+          "Dal telefono trovi i pulsanti Allega file e Scatta foto.",
+          "Un allegato lo elimina chi l'ha caricato o un amministratore.",
+        ],
+      },
+      {
+        id: "notifiche",
+        title: "La campanella e «Segui»",
+        paragraphs: [
+          "La campanella in alto ti avvisa quando vieni menzionato, quando ti assegnano un'issue, quando qualcuno commenta o cambia lo stato di un'issue che segui, e il mattino prima di una scadenza. Un clic sulla notifica apre l'issue.",
+          "Segui automaticamente le issue che crei, quelle che ti sono assegnate e quelle in cui commenti o vieni menzionato. Per smettere: menu … dell'issue, «Non seguire più». Dallo stesso menu puoi seguire un'issue che non è tua.",
+        ],
+        items: [],
+        note: "Le notifiche arrivano solo dentro TASKME: per ora non viene inviata nessuna email.",
+      },
+      {
+        id: "viste-salvate",
+        title: "Viste salvate",
+        paragraphs: [
+          "Quando hai impostato filtri, ordinamento e colonne come ti servono, apri il menu Viste e scegli Salva vista. La vista compare nella barra laterale sotto il progetto e si riapre con un clic.",
+          "Una vista può essere personale (la vedi solo tu) o condivisa con il team. Le viste condivise le modificano solo chi le ha create e gli amministratori.",
+        ],
+        items: [],
+      },
+    ],
+    shortcuts: {
+      id: "scorciatoie",
+      title: "Scorciatoie da tastiera",
+      intro:
+        "Su Mac usa Cmd al posto di Ctrl. Le scorciatoie di una vista funzionano quando una riga, una card o una barra ha il focus (ci arrivi con Tab).",
+      columns: { where: "Dove", keys: "Tasti", action: "Cosa fa" },
+      rows: [
+        { where: "Ovunque", keys: "C", action: "Nuova issue" },
+        { where: "Ovunque", keys: "Ctrl+K", action: "Ricerca globale" },
+        { where: "Ovunque", keys: "Esc", action: "Chiude il pannello o la finestra aperta" },
+        { where: "Tabella", keys: "↑ / ↓", action: "Riga precedente / successiva" },
+        { where: "Tabella", keys: "Invio", action: "Apre l'issue" },
+        { where: "Tabella", keys: "Spazio", action: "Seleziona la riga" },
+        { where: "Tabella", keys: "Maiusc+clic", action: "Aggiunge una colonna all'ordinamento" },
+        { where: "Kanban", keys: "Invio", action: "Apre l'issue" },
+        { where: "Kanban", keys: "Alt+← / Alt+→", action: "Sposta la card nella colonna accanto" },
+        { where: "Kanban", keys: "Spazio, frecce, Spazio", action: "Prende la card, la sposta, la rilascia" },
+        { where: "Timeline", keys: "+ / -", action: "Aumenta / riduce lo zoom" },
+        { where: "Timeline", keys: "← / →", action: "Sposta la barra di un giorno" },
+        { where: "Timeline", keys: "Maiusc+← / Maiusc+→", action: "Cambia la scadenza di un giorno" },
+        { where: "Timeline", keys: "Alt+← / Alt+→", action: "Cambia l'inizio di un giorno" },
+        { where: "Timeline", keys: "Invio", action: "Apre l'issue; su una non pianificata la fa partire da oggi" },
+        { where: "Calendario", keys: "Invio", action: "Apre l'issue" },
+        { where: "Calendario", keys: "Alt+← / Alt+→", action: "Sposta la scadenza di un giorno" },
+        { where: "Calendario", keys: "Alt+↑ / Alt+↓", action: "Sposta la scadenza di una settimana" },
+        { where: "Commenti", keys: "Ctrl+Invio", action: "Invia il commento" },
+        { where: "Commenti", keys: "@", action: "Menziona un collega (frecce e Invio per scegliere)" },
+      ],
+    },
+    roles: {
+      id: "ruoli",
+      title: "Chi può fare cosa",
+      intro:
+        "Il tuo ruolo è scritto nel menu del tuo account. I ruoli li cambiano gli amministratori, in Impostazioni → Membri.",
+      columns: { action: "Azione", viewer: "Lettore", member: "Membro", admin: "Amministratore e proprietario" },
+      yes: "Sì",
+      no: "No",
+      own: "Solo le proprie",
+      rows: [
+        { action: "Vedere i progetti non privati", viewer: "yes", member: "yes", admin: "yes" },
+        { action: "Creare, modificare e commentare le issue", viewer: "no", member: "yes", admin: "yes" },
+        { action: "Archiviare le issue", viewer: "no", member: "own", admin: "yes" },
+        { action: "Eliminare definitivamente un'issue", viewer: "no", member: "no", admin: "yes" },
+        { action: "Creare e modificare progetti, stati ed etichette", viewer: "no", member: "no", admin: "yes" },
+        { action: "Gestire membri, ruoli e accessi consentiti", viewer: "no", member: "no", admin: "yes" },
+      ],
+      note: "Un progetto privato è visibile solo ai suoi membri. Gli amministratori ne gestiscono i membri, ma ne leggono le issue solo se ne fanno parte.",
+    },
+    jira: {
+      id: "jira",
+      title: "Per chi arriva da Jira",
+      paragraphs: [
+        "Le chiavi NBI-n sono le stesse di Jira: NBI-41 in TASKME è NBI-41 in Jira. I riferimenti scritti in email, documenti e commit restano validi.",
+        "Dal vecchio Jira sono stati importati titolo, stato, assegnatari, date, giorni pianificati, avanzamento e rischio. I nomi di fornitori e consulenti sono fra i collaboratori esterni. Jira resta consultabile in sola lettura: le nuove issue si creano solo qui.",
+      ],
+    },
   },
   home: {
     title: "Benvenuto in TASKME",

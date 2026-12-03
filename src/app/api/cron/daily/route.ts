@@ -16,6 +16,7 @@ export const maxDuration = 60;
  * does its work only in the Rome hour it is meant for, once per day.
  *   ?force=1   run now, whatever the hour and even if today's run is done
  *   ?backup=1  also do the weekly export, whatever the day
+ *   ?cleanup=1 also remove the orphan uploads, whatever the day
  */
 export async function GET(request: NextRequest) {
   if (!isAuthorizedCron(request.headers.get("authorization"))) {
@@ -37,9 +38,12 @@ export async function GET(request: NextRequest) {
     if (!(await claimDailyRun(admin, date)) && !force) {
       return NextResponse.json({ skipped: `already run on ${date}` }, { headers });
     }
-    const report = await runDaily(admin, now, { forceBackup: params.get("backup") === "1" });
+    const report = await runDaily(admin, now, {
+      forceBackup: params.get("backup") === "1",
+      forceCleanup: params.get("cleanup") === "1",
+    });
     await saveDailyReport(admin, report);
-    const failed = [report.dueSoon, report.digest, report.backup, report.emailQueue].some((s) => !s.ok);
+    const failed = [report.dueSoon, report.digest, report.backup, report.cleanup, report.emailQueue].some((s) => !s.ok);
     if (failed) console.error("[cron/daily]", JSON.stringify(report));
     return NextResponse.json(report, { status: failed ? 500 : 200, headers });
   } catch (error) {

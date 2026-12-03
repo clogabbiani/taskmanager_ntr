@@ -1,6 +1,6 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-12-03 (M4 PR 1 import definitivo, branch `feat/m4-import`)
+Aggiornato: 2026-12-03 (M4 PR 2 rifinitura, branch `feat/m4-polish`)
 
 ## Stato
 - **M0, M1 e M2 chiuse**, mergiate e verificate a mano in produzione.
@@ -27,6 +27,28 @@ Aggiornato: 2026-12-03 (M4 PR 1 import definitivo, branch `feat/m4-import`)
 ### Verifiche fatte e non fatte (M4 PR 1)
 - Fatte: `pnpm lint`, `pnpm typecheck`, `pnpm test` (444 Vitest; 15 nuovi in `tests/db/import-jira.test.ts` su PGlite con le migrazioni vere e l'export reale: dry-run senza scritture, 77 issue create, utenti in attesa, attività `created`, zero notifiche, campione 10 su 10 ✓, valore diverso e issue mancante segnalati, rifiuto su progetto non vuoto senza scritture, `--force` = 0 create e 77 aggiornate, progetto assente o archiviato), `next build` senza avvisi. **Dry-run eseguito sul DB reale** in sola lettura (esito sopra).
 - **Non fatte**: `--apply` sul DB reale (lo lancia Claudio seguendo `docs/CUTOVER.md`); il job `e2e` su GitHub Actions (parte all'apertura della PR; questa PR non tocca il codice dell'app). La transazione vera con postgres.js in scrittura è provata solo dal gemello `db:seed:demo` di M2, che usa lo stesso `applyImport`.
+
+## M4 — PR 2 (rifinitura e operatività, branch `feat/m4-polish`)
+- **Note UI di Claudio ed Edoardo**: la sezione "Note UI" del prompt M4 era vuota. **Nessuna nota ricevuta**: chieste a Claudio; quando arrivano, una voce per nota qui sotto con esito (fatto / rinviato con motivo).
+- **Vista salvata**: l'eliminazione chiede conferma in un dialog shadcn (`AlertDialog`), non più con `window.confirm`; per una vista condivisa il testo avvisa che sparisce per tutto il team. Lo spec `saved-view.spec.ts` ora annulla e poi conferma.
+- **Upload orfani** (`src/features/cron/orphan-uploads.ts`): il lunedì il job giornaliero elenca i file del bucket `attachments`, toglie quelli senza riga in `attachments` più vecchi di 24 ore (al massimo 500 per corsa) e lo scrive nel report della corsa (`cleanup`). Prima i file, poi le righe: una conferma che arriva nel mezzo è vista. `?cleanup=1` lo forza in un altro giorno. Nessuna migrazione: usa le API di Storage con la service role, come il backup.
+- **I due cron si escludono**: nuovo test su ogni giorno del 2026 e del 2027 (ai minuti 0, 30, 59 dell'ora): fra il trigger delle 05:30 UTC e quello delle 06:30 UTC ne lavora sempre esattamente uno. **Un doppio run è innocuo**: il secondo trova il segnaposto `runs/daily-<data>.json` (upload senza sovrascrittura) e risponde `already run` (test su `claimDailyRun`); inoltre il DB non duplica una `due_soon` non letta (ADR-008).
+- **Vercel Schedules** (valutazione, nessuna migrazione fatta): è disponibile anche su Hobby, in beta ("limits may change before general availability"), con fuso orario per schedule (un solo job alle 07:30 `Europe/Rome` al posto dei due trigger UTC) e frequenza minima di 15 minuti su Hobby (1 minuto su Pro); i Cron Jobs attuali sono dichiarati "legacy" e saranno migrati. **Consiglio: Fase 2.** I due cron funzionano e sono coperti da test; migrare ora vorrebbe dire dipendere da una beta alla vigilia del cutover, e i 15 minuti non bastano comunque per la coda email ogni 2 minuti. Fonti: vercel.com/docs/schedules, /docs/schedules/limits, /docs/schedules/migrate-from-cron-jobs (lette il 2026-12-03).
+- **Guida rapida** `/help` (una pagina, solo testo, contenuti in `it.help`): creare un'issue, epic/task/sottoattività, i campi, le quattro viste e quando usarle, I miei task, commenti e menzioni, allegati, campanella e "Segui", viste salvate, tabella delle scorciatoie (20 righe), chi può fare cosa, "le chiavi NBI-n sono le stesse di Jira". Link "Guida rapida" nel menu utente.
+- **Banner di benvenuto**: "Benvenuto in TASKME. Leggi la guida rapida", sopra il contenuto di ogni pagina finché non lo si chiude o non si apre il link. Ricordato per utente nel browser (`localStorage`): nessuna colonna aggiunta. Conseguenza: su un secondo dispositivo ricompare una volta; lo vedranno anche Claudio ed Edoardo al primo accesso dopo il deploy.
+- **Colonna "Review" vuota nel Kanban**: verificato nel codice e con un test (`grouping.test.ts`): le colonne vengono dagli stati del progetto in ordine di `position`, non dalle issue, quindi una colonna senza issue resta al suo posto. Nessuna modifica.
+- **Prestazioni sul DB reale: non misurate.** Due motivi: l'import su NBI non è ancora applicato (lo lancia Claudio), e il Chrome di questa macchina non ha una sessione TASKME (il login Google non lo eseguo io). La misura è un passo di `docs/CUTOVER.md` (PR 3): quattro indirizzi e una riga da incollare nella console; i numeri vanno nella tabella qui sotto, accanto a quelli di M2.
+
+| Vista (NBI, 77 issue, produzione) | M2, senza rete (mediana) | DB reale, rete inclusa (LCP) |
+|---|---|---|
+| Tabella | 125 ms | da misurare |
+| Kanban | 103 ms | da misurare |
+| Timeline | 62 ms | da misurare |
+| Calendario | 41 ms | da misurare |
+
+### Verifiche fatte e non fatte (M4 PR 2)
+- Fatte: `pnpm lint`, `pnpm typecheck`, `pnpm test` (456 Vitest; nuovi: pulizia degli orfani pura e con uno Storage simulato, esclusione dei due cron su due anni, segnaposto del doppio run, colonna vuota del Kanban, rendering della guida con tutte le sezioni e coerenza della tabella dei ruoli con `permissions.ts`), `next build` senza avvisi. Nota: su questa macchina `pnpm test` a piena parallelità ha fatto cadere tre worker PGlite (memoria, non asserzioni); con `pnpm vitest run --maxWorkers=3` 456 su 456.
+- **Non fatte**: gli **E2E in locale** (nuovo `help.spec.ts`, `saved-view.spec.ts` esteso). Il disco C: ha circa 0,6 GB liberi e lo stack Supabase locale in Docker rischiava di riempirlo: Docker avviato, controllato e rispento senza creare lo stack. Li esegue il job `e2e` della PR: **guardare che sia verde prima del merge**. Non visti in un browser vero: la pagina `/help`, il banner, il dialog di eliminazione della vista. La pulizia degli orfani non è stata provata contro uno Storage vero (solo simulato): al primo lunedì controllare `cleanup` in `backups/runs/daily-<data>.json`, oppure forzarla con `?force=1&cleanup=1`.
 
 ## Email rinviate alla Fase 2 (2026-12-02, branch `fix/email-flag`)
 - Nuova variabile **`EMAIL_ENABLED`**, spenta se assente; la accendono solo `true` e `1`.
@@ -245,6 +267,7 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - Nessun blocco aperto. Nessuna decisione [VINCOLANTE] modificata in autonomia.
 - **Sospesa**: l'escalation "coda email ogni 2 minuti e Vercel Hobby" del 2026-12-01. Con le email rinviate alla Fase 2 non serve nessun job ogni 2 minuti. Si riapre quando si attivano le email: Supabase `pg_cron` (gratis) oppure Vercel Pro, vedi `docs/SETUP_M3.md` §6 e ADR-009.
 - Due scostamenti dalla lettera del prompt M3, motivati nelle ADR: Realtime dei commenti su un canale per issue invece che sul canale di progetto (ADR-010); template email senza il pacchetto `@react-email/components`, dismesso su npm (ADR-009).
+- **Disco C: quasi pieno** (2026-12-03: circa 0,25 GB liberi su 238). Finché non si libera spazio non si può avviare lo stack Supabase locale (E2E in locale) e i test PGlite cadono a piena parallelità. Da sistemare da Claudio.
 - Il repository sta su un disco esterno (F:) che il 2026-12-01 si è scollegato per qualche secondo; nessun danno, ma conviene controllare cavo e risparmio energetico USB.
 
 ## Da fare a mano (Claudio)
@@ -278,13 +301,13 @@ Note: Nicola Ferrante deve aver fatto almeno un accesso per comparire fra gli as
 - Backup: ripristino da un export (oggi il file si scarica dal dashboard e si usa a mano); copia dei file allegati oltre ai metadati.
 - **Notifiche via email (Fase 2)**: codice pronto e spento da `EMAIL_ENABLED`. Per attivarle: Parte B di `docs/SETUP_M3.md` (Resend, dominio, `EMAIL_ENABLED=true`, coda ogni 2 minuti).
 - Email: risposta via email che diventa commento (fuori Fase 1, §5.6); annullamento dell'iscrizione con un clic dal piede dell'email.
-- Allegati: pulizia periodica degli oggetti caricati ma mai confermati (upload interrotto a metà, ADR-010).
 - Commenti: anteprima delle immagini direttamente nel testo (oggi sono link e chip).
 - Timeline: auto-scroll orizzontale mentre si trascina una barra vicino al bordo (oggi l'intervallo ha un margine e si ricalcola dopo il salvataggio).
 - Kanban: spostare una card fra swimlane per cambiarne l'epic.
 - "I miei task": canale Realtime dedicato (oggi si aggiorna al focus della finestra e dopo ogni modifica).
 - Calendario: mostrare anche l'intervallo inizio–scadenza come barra su più giorni.
-- Eliminazione di una vista salvata con dialog shadcn invece di `window.confirm` (resto di M1).
+- **Vercel Schedules** al posto dei due Cron Jobs (un solo job con fuso `Europe/Rome`): quando esce dalla beta. Vedi M4 PR 2.
+- Banner di benvenuto ricordato sul server (oggi nel browser, per utente).
 
 ## Prossimo passo
 - Claudio: aprire la PR `fix/email-flag` → `main`, guardare la CI, merge.

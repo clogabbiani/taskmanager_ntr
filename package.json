@@ -19,6 +19,7 @@
     "db:check": "drizzle-kit check",
     "db:seed": "tsx scripts/seed.ts",
     "db:seed:demo": "tsx scripts/seed-demo.ts",
+    "import:jira": "tsx scripts/import-jira.ts",
     "e2e:user": "tsx scripts/e2e-user.ts"
   },
   "dependencies": {

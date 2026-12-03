@@ -10,6 +10,7 @@ Task manager del team NTR Biosensors (sostituisce Jira). Governance e decisioni:
 4. `pnpm db:migrate` — applica le migrazioni in `drizzle/` (schema, RLS, funzioni).
 5. `pnpm db:seed` — crea workspace, utenti da `migration/user_mapping.json`, progetti NBI e PN.
    - `pnpm db:seed:demo` — progetto `DEMO` con le 77 issue dell'export Jira NBI mappate secondo CLAUDE.md §7 (idempotente; `--reset` lo svuota e lo ricrea, `--size 500` aggiunge issue generate per le prove di carico, `--dry-run` stampa solo il report). Tocca soltanto `DEMO`.
+   - `pnpm import:jira --project NBI` — import definitivo da Jira (M4, [ADR-011](docs/decisions/ADR-011-import-strategy.md)): dry-run di default con report a terminale e in `migration/reports/`; `--apply` scrive e verifica le 10 issue di `migration/sample_check.json`; `--check` rifà solo la verifica. Si ferma se il progetto ha già issue (`--force`). Da lanciare seguendo `docs/CUTOVER.md`.
 6. `pnpm dev` → http://localhost:3000, login con Google.
 7. Verifiche: `pnpm lint && pnpm typecheck && pnpm test` (i test DB girano su PGlite, nessun Postgres richiesto).
 8. E2E: `pnpm exec playwright install chromium && pnpm test:e2e`.

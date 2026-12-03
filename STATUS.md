@@ -1,12 +1,32 @@
 # STATUS.md — TASKME NTR
 
-Aggiornato: 2026-12-02 (email rinviate alla Fase 2, branch `fix/email-flag`)
+Aggiornato: 2026-12-03 (M4 PR 1 import definitivo, branch `feat/m4-import`)
 
 ## Stato
 - **M0, M1 e M2 chiuse**, mergiate e verificate a mano in produzione.
 - **M3 Collaborazione**: le tre PR sono mergiate su `main` (#10 commenti e allegati, #11 follower e notifiche in-app, #12 email, job, backup, export). Migrazioni `0005`–`0008` applicate al DB reale.
 - **Decisione 2026-12-02 (Claudio): le notifiche via email sono rinviate alla Fase 2.** In Fase 1 le notifiche sono solo in-app. Il codice email resta nel repo, spento dalla variabile `EMAIL_ENABLED` (default `false`). Branch `fix/email-flag` → `main`, da aprire come PR.
-- DoD di M3 da verificare a mano (checklist sotto), senza la parte email.
+- DoD di M3 da verificare a mano (checklist sotto), senza la parte email. `fix/email-flag` è mergiata (#13).
+- **M4 in corso**: PR 1 (import definitivo) pronta sul branch `feat/m4-import`; seguono PR 2 (rifiniture, guida rapida) e PR 3 (cutover).
+
+## M4 — PR 1 (import definitivo)
+- **`pnpm import:jira --project NBI`** (`scripts/import-jira.ts`, logica in `scripts/lib/jira-import.ts`, ADR-011): riusa `jira-parser.ts` e `applyImport` di M2. Dry-run di default (transazione di sola lettura) con report a terminale e in `migration/reports/import-<data>.md` (cartella ignorata da git): issue per tipo e stato, campi letti, ogni nome Jira e cosa diventa (utente o collaboratore esterno), utenti attivi / in attesa, etichette presenti o da creare, date delle epic, descrizioni residue, avvisi. `--apply` scrive in una transazione sola, `--check` rilegge solo il campione, `--force` procede anche su un progetto non vuoto.
+- **Progetto non vuoto → rifiuto** (codice 2, nulla scritto). Il dry-run elenca le issue presenti e quali verrebbero sovrascritte.
+- **Utenti in attesa**: chi ha un'email nel mapping ma non è mai entrato riceve una riga provvisoria come nel seed (`claim_signin` la riallinea al primo accesso): le assegnazioni non si perdono.
+- **Epic**: inizio = minimo e scadenza = massimo dei figli, solo se tutti i figli hanno entrambe le date. Con l'export attuale 9 epic con date; **NBI-3, NBI-4, NBI-11 restano senza** (figli senza inizio: NBI-78, NBI-79, NBI-31, NBI-80).
+- **Nessuna notifica**: l'import non chiama `notify_issue_event`; test sul contenuto di `notifications` e sul codice del percorso di import.
+- **Campione** `migration/sample_check.json`: 10 issue con i valori attesi scritti a mano dall'export; dopo `--apply` tabella atteso/trovato con ✓/✗, codice di uscita 1 con un solo ✗.
+- PN tolto da CLAUDE.md §7 e variabili `JIRA_*` tolte da `.env.example`; tre righe nel registro decisioni §11.
+- Report del dry-run (dai file): 12 epic (9 To Do, 3 In Progress) + 65 task (32 To Do, 8 In Progress, 25 Done); 61 con inizio, 64 con scadenza, 61 con giorni pianificati, 28 con avanzamento > 0, rischio 28 basso / 12 medio / 8 alto; etichette In linea (8) e Obiettivo (1); 10 collaboratori esterni; nessuna descrizione residua, nessun avviso. "Merk" (9 issue) e "Marco" → Marco Brunengo tramite il mapping.
+
+### Dry-run sul DB reale (2026-12-03, sola lettura)
+- **NBI non è vuoto: contiene 1 issue**, `NBI-1` "Compressione dati pre trasmissione", creata il 2026-11-01, **archiviata** (resto della prova manuale di M1). Contatore a 1. `--apply` si rifiuterebbe. **Da fare prima del cutover (Claudio)**: eliminarla definitivamente dalla UI (Tabella di NBI → filtro "Mostra archiviate" → menu `…` → Elimina definitivamente, digitando `NBI-1`). Non usare `--force`: l'epic Jira NBI-1 erediterebbe attività e commenti della issue di prova. Il passo entra in `docs/CUTOVER.md` (PR 3).
+- Utenti: Claudio ed Edoardo attivi; **Marco Brunengo in attesa** (riga del seed, mai entrato); **Nicola Ferrante mai entrato e senza riga** (la crea l'import).
+- Etichette `In linea` e `Obiettivo` già presenti. Nessuno stato mancante.
+
+### Verifiche fatte e non fatte (M4 PR 1)
+- Fatte: `pnpm lint`, `pnpm typecheck`, `pnpm test` (444 Vitest; 15 nuovi in `tests/db/import-jira.test.ts` su PGlite con le migrazioni vere e l'export reale: dry-run senza scritture, 77 issue create, utenti in attesa, attività `created`, zero notifiche, campione 10 su 10 ✓, valore diverso e issue mancante segnalati, rifiuto su progetto non vuoto senza scritture, `--force` = 0 create e 77 aggiornate, progetto assente o archiviato), `next build` senza avvisi. **Dry-run eseguito sul DB reale** in sola lettura (esito sopra).
+- **Non fatte**: `--apply` sul DB reale (lo lancia Claudio seguendo `docs/CUTOVER.md`); il job `e2e` su GitHub Actions (parte all'apertura della PR; questa PR non tocca il codice dell'app). La transazione vera con postgres.js in scrittura è provata solo dal gemello `db:seed:demo` di M2, che usa lo stesso `applyImport`.
 
 ## Email rinviate alla Fase 2 (2026-12-02, branch `fix/email-flag`)
 - Nuova variabile **`EMAIL_ENABLED`**, spenta se assente; la accendono solo `true` e `1`.

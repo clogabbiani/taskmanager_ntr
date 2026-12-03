@@ -229,7 +229,7 @@ Ogni vista è filtrabile (progetto, stato, tipo, assegnatario, label, rischio, p
 
 Sorgenti:
 - `migration/jira_export_nbi.json`: 77 issue del progetto NBI (12 epic, 65 task), già estratte via API. Zero commenti, zero allegati, zero link. **Non serve interrogare Jira per NBI.**
-- Progetto `PN` (1 issue, privato di Edoardo): lettura via Jira REST API con API token (variabili `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`), oppure export manuale caricato come `migration/jira_export_pn.json` con lo stesso schema.
+- Il progetto `PN` **non si importa** (decisione 2026-12-03): esiste già dal seed, Edoardo ricrea a mano la sua unica issue. L'import non interroga Jira.
 
 Mapping:
 
@@ -253,7 +253,7 @@ Mapping:
 
 Alias noti per gli "Assegnatari originali": `Claudio`→Claudio Gabbiani; `Edoardo`, `Salamone`→Edoardo Salamone; `Marco`→Merk (**da confermare**, vedi §10); `Nicola`→Nicola Ferrante. Tutti gli altri (`Milella`, `Florian`, `Fanelli`, `Pennisi`, `Andrea`, `Guillaume`, `ICAPE`, `Indiani dev`, `Indiani fornitori`, `india dev`, `indiani`, `TestING`) → `external_collaborators`, normalizzati: `Indiani dev`/`india dev`/`indiani` → `Indiani dev`.
 
-Lo script è **idempotente** (upsert su `(project.key, number)`), gira in dry-run di default stampando un report (issue importate, campi parsati, nomi non mappati), e scrive solo con `--apply`. Ogni issue importata riceve una riga `activity_log` `created` con `new_value = {source:'jira', key:'NBI-41'}`.
+Lo script (`pnpm import:jira --project NBI`) è **idempotente** (upsert su `(project.key, number)`), gira in dry-run di default stampando un report (issue importate, campi parsati, nomi non mappati), e scrive solo con `--apply`. Con `--apply` si rifiuta di partire se il progetto di destinazione contiene già issue (salvo `--force`), non genera notifiche e alla fine rilegge dal DB le 10 issue di `migration/sample_check.json` (esce con codice 1 se un valore è diverso dall'atteso). Dettagli in ADR-011 (utenti in attesa, date delle epic). Ogni issue importata riceve una riga `activity_log` `created` con `new_value = {source:'jira', key:'NBI-41'}`.
 
 Cutover: import → verifica a campione da parte di Claudio su 10 issue → Jira passa in sola lettura (nessuna cancellazione del site Atlassian per 90 giorni).
 
@@ -281,7 +281,7 @@ Cutover: import → verifica a campione da parte di Claudio su 10 issue → Jira
 | **M1 Issue core** | CRUD issue, gerarchia, stati, priorità, label, assegnatari multipli, date, planned_days, progress, rischio, collaboratori esterni, link, archivia, pannello dettaglio con URL, ricerca globale, vista **Tabella** con filtri e viste salvate, Impostazioni (membri, label, progetti, stati) | Posso ricreare a mano 10 issue del vecchio Jira con tutti i loro campi usando solo la UI; tabella filtra e salva una vista |
 | **M2 Viste** | **Kanban** con DnD e raggruppamenti, **Timeline/Gantt**, **Calendario**, **I miei task**, responsive mobile, Realtime | Sposto una card su Kanban e la vedo muoversi in un secondo browser; trascino una barra sul Gantt e le date cambiano; il Gantt con 77 issue è fluido |
 | **M3 Collaborazione** | Commenti Tiptap + menzioni, allegati con anteprima, activity log, notifiche in-app, email Resend, preferenze, cron due_soon/digest | Menziono un collega: lui vede la campanella; carico un PDF e lo apro in anteprima; la tab Attività mostra il cambio di stato |
-| **M4 Migrazione e cutover** | `scripts/import-jira.ts` con dry-run e report, import NBI + PN, export CSV/JSON, backup settimanale, pagina "Guida rapida" | 77 issue NBI importate con start/due/progress/planned_days/risk corretti su 10 verificate a campione da Claudio; team usa TASKME, Jira in sola lettura |
+| **M4 Migrazione e cutover** | `scripts/import-jira.ts` con dry-run e report, import NBI (PN non si importa), export CSV/JSON, backup settimanale, pagina "Guida rapida" | 77 issue NBI importate con start/due/progress/planned_days/risk corretti su 10 verificate a campione da Claudio; team usa TASKME, Jira in sola lettura |
 
 Stima indicativa: M0 1 sessione, M1 2-3, M2 2-3, M3 2, M4 1. Il Gantt è il rischio tecnico maggiore: affrontarlo per primo in M2 e aprire subito la ADR sulla libreria.
 
@@ -311,4 +311,7 @@ Stima indicativa: M0 1 sessione, M1 2-3, M2 2-3, M3 2, M4 1. Il Gantt è il risc
 | 2026-10-29 | Collaboratori esterni come testo, non utenti | Fornitori e consulenti non accedono al tool; evita account fantasma |
 | 2026-10-29 | Progress epic calcolato, non editabile | Evita incoerenze tra padre e figli |
 | 2026-10-29 | Nessuna funzione QMS | Dichiarato esplicitamente fuori scopo dal team |
+| 2026-12-03 | PN non si importa: Edoardo ricrea a mano la sua unica issue | Una issue sola; evita token Jira e un secondo percorso di import |
+| 2026-12-03 | L'import si ferma se NBI contiene già issue (`--force` per procedere); le chiavi NBI-n restano quelle Jira | Mai sovrascrivere in silenzio lavoro fatto in TASKME |
+| 2026-12-03 | DEMO e TST si archiviano al cutover; hard delete a mano dopo 30 giorni | Reversibile finché il team non ha confermato il cutover |
 | 2026-12-02 | Notifiche email rinviate alla Fase 2; in Fase 1 solo in-app. Codice presente, spento da `EMAIL_ENABLED` (default `false`) | Evita ora account Resend, verifica del dominio e un job ogni 2 minuti (non disponibile su Vercel Hobby); la campanella copre l'uso di quattro persone |
